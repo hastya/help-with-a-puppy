@@ -1,0 +1,113 @@
+# =====================================================================
+#  Help with a pet — PRODUCTION (облачный сервер Ubuntu 24.04)
+#  Подробная инструкция: docs/SERVER_DEPLOYMENT.md
+#  Запуск из /opt/hwp/app/infra/prod:
+#     docker compose -f docker-compose.prod.yml --env-file /opt/hwp/config/compose.env up -d --build
+#  Секреты: /opt/hwp/config/api.env (chmod 600, владелец deploy). В git не хранятся.
+#  Наружу открыт только nginx (80/443). БД, Redis, API, web — во внутренней сети.
+# =====================================================================
+name: hwp
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hwp
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+      POSTGRES_DB: hwp
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    secrets: [pg_password]
+    volumes:
+      - /opt/hwp/data/postgres:/var/lib/postgresql/data
+      - /opt/hwp/backups:/backups
+    command: >
+      postgres -c shared_buffers=512MB -c effective_cache_size=1536MB -c max_connections=200
+      -c wal_level=replica -c archive_mode=on -c archive_command='test ! -f /backups/wal/%f && cp %p /backups/wal/%f'
+      -c log_min_duration_statement=500 -c password_encryption=scram-sha-256
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U hwp"], interval: 10s, retries: 10 }
+    restart: always
+    networks: [backend]
+
+  # PgBouncer (transaction pooling) — приложение ходит через него, миграции — напрямую (ТЗ §3.5)
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    environment:
+      DB_HOST: postgres
+      DB_USER: hwp
+      DB_PASSWORD: ${PG_PASSWORD}
+      DB_NAME: hwp
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: "500"
+      DEFAULT_POOL_SIZE: "20"
+      AUTH_TYPE: scram-sha-256
+      LISTEN_PORT: "6432"
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: always
+    networks: [backend]
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes: [/opt/hwp/data/redis:/data]
+    restart: always
+    networks: [backend]
+
+  migrate:
+    image: hwp-api:${APP_VERSION:-latest}
+    build: ../../backend
+    env_file: /opt/hwp/config/api.env
+    command: sh -c "npx prisma migrate deploy && node dist/prisma/seed.js"
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+    networks: [backend]
+
+  api:
+    image: hwp-api:${APP_VERSION:-latest}
+    env_file: /opt/hwp/config/api.env
+    environment: { WORKER_IN_PROCESS: "false", CRON_ENABLED: "false" }
+    volumes: [/opt/hwp/data/uploads:/app/uploads]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    deploy: { replicas: 1 }   # горизонтальное масштабирование: увеличить и добавить upstream в nginx
+    restart: always
+    networks: [backend, frontend]
+
+  # Фоновые задачи: очереди push (BullMQ), cron (пересчёт стадий, напоминания, очистка)
+  worker:
+    image: hwp-api:${APP_VERSION:-latest}
+    env_file: /opt/hwp/config/api.env
+    environment: { WORKER_IN_PROCESS: "true", CRON_ENABLED: "true" }
+    command: ["node", "dist/src/worker.js"]
+    volumes: [/opt/hwp/data/uploads:/app/uploads]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: always
+    networks: [backend, frontend]   # frontend — для исходящих запросов к RuStore Push / SMTP
+
+  web:
+    image: hwp-web:${APP_VERSION:-latest}
+    build: { context: ../../web, args: { API_INTERNAL_URL: http://api:3001 } }
+    depends_on: [api]
+    restart: always
+    networks: [frontend]
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - /opt/hwp/config/admin-allow.conf:/etc/nginx/admin-allow.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
+    depends_on: [api, web]
+    restart: always
+    networks: [frontend]
+
+secrets:
+  pg_password:
+    file: /opt/hwp/config/pg_password
+
+networks:
+  backend: { internal: true }   # БД и Redis без выхода в интернет
+  frontend: {}

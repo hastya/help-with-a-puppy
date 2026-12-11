@@ -1,0 +1,69 @@
+package ru.helpwithapet.app.data
+
+import kotlinx.serialization.json.JsonObject
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+/**
+ * Контракт REST API (backend NestJS, префикс /api/v1, Swagger: <сервер>/api/docs).
+ * При изменении API на сервере синхронизируйте этот интерфейс и Models.kt.
+ */
+interface HwpApi {
+    // --- auth (без токена)
+    @POST("auth/otp/request") suspend fun otpRequest(@Body b: OtpRequest): OtpRequestResp
+    @POST("auth/otp/verify") suspend fun otpVerify(@Body b: OtpVerify): TokenResp
+    @POST("auth/recovery/login") suspend fun recoveryLogin(@Body b: RecoveryLogin): TokenResp
+    @POST("auth/logout") suspend fun logout(@Body b: RefreshReq): JsonObject
+
+    // --- публичные справочники
+    @GET("catalog/app-config") suspend fun appConfig(@Query("flavor") flavor: String): AppConfig
+    @GET("catalog/offline-bundle") suspend fun offlineBundle(): OfflineBundle
+    @GET("catalog/regions") suspend fun regions(): List<Region>
+    @GET("catalog/breeds") suspend fun breeds(@Query("q") q: String?): List<BreedShort>
+    @GET("catalog/foods") suspend fun foods(@Query("q") q: String?): List<Food>
+    @GET("catalog/medications") suspend fun medications(@Query("q") q: String?): List<Medication>
+    @GET("catalog/expense-categories") suspend fun expenseCategories(): List<ExpenseCategory>
+
+    // --- профиль
+    @GET("me") suspend fun me(): Me
+    @POST("me/onboarding") suspend fun onboarding(@Body b: OnboardingReq): OnboardingResp
+    @GET("me/settings") suspend fun settings(): Settings
+    @PATCH("me/settings") suspend fun updateSettings(@Body b: Map<String, @JvmSuppressWildcards kotlinx.serialization.json.JsonElement>): Settings
+    @POST("me/devices/push-token") suspend fun pushToken(@Body b: PushTokenReq): JsonObject
+    @GET("me/notifications") suspend fun notifications(@Query("since") since: String?, @Query("limit") limit: Int = 50): Inbox
+    @POST("me/notifications/ack") suspend fun ack(@Body b: AckReq): JsonObject
+    @GET("me/today") suspend fun today(): Today
+    @GET("me/clinics") suspend fun myClinics(): List<Clinic>
+    @POST("me/clinics") suspend fun addClinic(@Body b: ClinicCreate): Clinic
+    @DELETE("me/clinics/{id}") suspend fun deleteClinic(@Path("id") id: String): JsonObject
+    @POST("me/symptom-check") suspend fun symptomCheck(@Body b: SymptomCheckReq): SymptomResult
+    @POST("me/support") suspend fun support(@Body b: SupportReq): JsonObject
+    @POST("me/delete") suspend fun requestDeletion(@Body b: DeleteReq): JsonObject
+
+    // --- питомцы
+    @GET("pets") suspend fun pets(): List<Pet>
+    @POST("pets") suspend fun createPet(@Body b: PetInput): Pet
+    @GET("pets/{id}") suspend fun pet(@Path("id") id: String): Pet
+    @GET("pets/{id}/weights") suspend fun weights(@Path("id") id: String): Weights
+    @POST("pets/{id}/weights") suspend fun addWeight(@Path("id") id: String, @Body b: WeightReq): JsonObject
+    @GET("pets/{id}/vaccinations") suspend fun vaccinations(@Path("id") id: String): List<Vaccination>
+    @POST("pets/{id}/vaccinations") suspend fun addVaccination(@Path("id") id: String, @Body b: VaccinationCreate): Vaccination
+    @PATCH("pets/{id}/vaccinations/{vid}") suspend fun updateVaccination(@Path("id") id: String, @Path("vid") vid: String, @Body b: VaccinationUpdate): Vaccination
+    @GET("pets/{id}/medications") suspend fun medCourses(@Path("id") id: String): List<MedCourse>
+    @POST("pets/{id}/medications") suspend fun addCourse(@Path("id") id: String, @Body b: MedCourseCreate): JsonObject
+    @PATCH("pets/{id}/medications/{cid}") suspend fun updateCourse(@Path("id") id: String, @Path("cid") cid: String, @Body b: Map<String, String>): JsonObject
+    @GET("pets/{id}/administrations") suspend fun administrations(@Path("id") id: String, @Query("from") from: String? = null, @Query("to") to: String? = null): List<Administration>
+    @POST("pets/{id}/administrations/{aid}") suspend fun markAdministration(@Path("id") id: String, @Path("aid") aid: String, @Body b: AdmMark): JsonObject
+    @GET("pets/{id}/nutrition") suspend fun nutrition(@Path("id") id: String): Nutrition
+    @POST("pets/{id}/nutrition/calc") suspend fun nutritionCalc(@Path("id") id: String, @Body b: NutritionCalcReq): NutritionCalc
+    @POST("pets/{id}/feedings") suspend fun feeding(@Path("id") id: String, @Body b: FeedingReq): JsonObject
+    @GET("pets/{id}/training") suspend fun training(@Path("id") id: String): Training
+    @POST("pets/{id}/training/rebuild") suspend fun rebuildTraining(@Path("id") id: String): Training
+    @POST("pets/{id}/training/sessions") suspend fun logSession(@Path("id") id: String, @Body b: SessionReq): JsonObject
+    @GET("pets/{id}/report") suspend fun report(@Path("id") id: String, @Query("period") period: String): Report
+}

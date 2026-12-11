@@ -1,0 +1,4 @@
+# Скопируйте в /opt/hwp/config/admin-allow.conf и укажите IP офиса / VPN сотрудников.
+allow 203.0.113.10;     # офис
+allow 198.51.100.0/24;  # корпоративный VPN
+deny all;

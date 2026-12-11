@@ -1,0 +1,666 @@
+[
+ {
+  "title": "Немецкая овчарка / German Shepherd",
+  "breedSlugs": [
+   "german-shepherd"
+  ],
+  "problemsRu": "Дисплазия тазобедренных и локтевых суставов (HD/ED) — одна из главных проблем породы. Также: дегенеративная миелопатия, вздутие живота (GDV), паностит (у молодых собак).",
+  "adviceRu": "Требуйте рентген-сертификаты HD/ED у обоих родителей (оценка не ранее 12 мес.). Контролируйте вес и физическую нагрузку в период роста. Избегайте интенсивных прыжков у щенков.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Бордер-колли / Border Collie",
+  "breedSlugs": [
+   "border-collie"
+  ],
+  "problemsRu": "Мутация гена MDR1 (чувствительность к ивермектину и ряду других препаратов). Также: эпилепсия, аномалия глаз колли (CEA), дисплазия суставов.",
+  "adviceRu": "Обязательно проверьте статус MDR1 у заводчика. Предупредите ветеринара о породе перед назначением любых препаратов.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Австралийская овчарка / Australian Shepherd",
+  "breedSlugs": [
+   "australian-shepherd"
+  ],
+  "problemsRu": "Наследственная катаракта, PRA, аномалия глаз колли (CEA). Также: эпилепсия, дисплазия суставов, MDR1.",
+  "adviceRu": "Запросите результаты генетических тестов у заводчика. Ежегодный офтальмологический осмотр.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Вельш-корги / Welsh Corgi",
+  "breedSlugs": [
+   "welsh-corgi"
+  ],
+  "problemsRu": "Болезнь межпозвоночных дисков (IVDD) из-за удлинённого позвоночника. Также: дегенеративная миелопатия, дисплазия, эпилепсия.",
+  "adviceRu": "Никаких прыжков с высоты, использование пандусов, поддержание стройной кондиции. При первых признаках боли в спине — немедленно к ветеринару.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Английский бульдог, Французский бульдог, Мопс / Bulldog, French Bulldog, Pug",
+  "breedSlugs": [
+   "english-bulldog",
+   "french-bulldog",
+   "pug"
+  ],
+  "problemsRu": "Брахицефальный обструктивный синдром (BOAS) — затруднённое дыхание из-за укороченной морды. Также: проблемы с глазами (выпадение третьего века, язвы роговицы), кожные складки, проблемы с позвоночником (у мопсов и французских бульдогов), тепловой удар.",
+  "adviceRu": "Избегайте жары и интенсивных нагрузок. Используйте шлейку вместо ошейника. Следите за дыханием во сне и при возбуждении. Обсудите с ветеринаром возможную хирургическую коррекцию ноздрей/нёба.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Доберман / Dobermann",
+  "breedSlugs": [
+   "dobermann"
+  ],
+  "problemsRu": "Дилатационная кардиомиопатия (DКМП) — серьёзное заболевание сердца, часто встречается у самцов в возрасте 7–8 лет. Также: болезнь фон Виллебранда, гипотиреоз, вздутие.",
+  "adviceRu": "Ежегодный кардиологический осмотр (ЭхоКГ, холтер). Запросите у заводчика тесты на DCM и vWD.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Ротвейлер / Rottweiler",
+  "breedSlugs": [
+   "rottweiler"
+  ],
+  "problemsRu": "Дисплазия суставов, разрыв крестообразной связки, остеосаркома (рак костей). Также: вздутие, проблемы с сердцем (аортальный стеноз).",
+  "adviceRu": "Контроль веса, умеренные нагрузки. Рентген суставов у родителей. При хромоте — немедленная диагностика.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Ньюфаундленд, Сенбернар, Леонбергер / Newfoundland, St. Bernard, Leonberger",
+  "breedSlugs": [
+   "leonberger",
+   "newfoundland",
+   "st-bernard"
+  ],
+  "problemsRu": "Дисплазия суставов, вздутие (GDV), кардиомиопатия, гипотиреоз. У леонбергеров — наследственная нейропатия (LPN).",
+  "adviceRu": "Избегайте кормления большими порциями, особенно перед нагрузкой. Разделите дневной рацион на 2–3 приёма. Запросите тесты на LPN у леонбергеров.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Кавказская и Среднеазиатская овчарка / Caucasian & Central Asian Shepherd",
+  "breedSlugs": [
+   "caucasian-shepherd-dog",
+   "central-asian-shepherd-dog"
+  ],
+  "problemsRu": "Дисплазия суставов, проблемы с сердцем, кожные заболевания.",
+  "adviceRu": "Контроль веса с раннего возраста. Регулярные кардиологические осмотры.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Йоркширский терьер / Yorkshire Terrier",
+  "breedSlugs": [
+   "yorkshire-terrier"
+  ],
+  "problemsRu": "Печёночный шунт (портокавальный анастомоз) — врождённая аномалия сосудов печени. Также: вывих коленной чашечки, трахеальный коллапс, зубные проблемы.",
+  "adviceRu": "Признаки шунта: отставание в росте, рвота после еды, судороги. Требуется хирургическое лечение. Регулярная чистка зубов.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Джек-рассел-терьер / Jack Russell Terrier",
+  "breedSlugs": [
+   "jack-russell-terrier"
+  ],
+  "problemsRu": "Вывих коленной чашечки (люксация надколенника). Также: болезни глаз (наследственная катаракта, lens luxation), глухота.",
+  "adviceRu": "Запросите у заводчика тесты на люксацию и офтальмологические сертификаты.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Американский стаффордширский терьер, Питбультерьер / AmStaff, Pit Bull",
+  "breedSlugs": [
+   "american-pit-bull-terrier",
+   "american-staffordshire-terrier"
+  ],
+  "problemsRu": "Дисплазия суставов, кожные аллергии, демодекоз. Также: проблемы с сердцем (аортальный стеноз), гипотиреоз.",
+  "adviceRu": "Контроль веса, регулярные осмотры кожи. Запросите тесты на дисплазию у родителей.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Такса / Dachshund",
+  "breedSlugs": [
+   "dachshund"
+  ],
+  "problemsRu": "Болезнь межпозвоночных дисков (IVDD) — риск в 10–12 раз выше, чем у других пород. Примерно 15–20% такс сталкиваются с этим. Также: ожирение, зубные проблемы, вывих коленной чашечки.",
+  "adviceRu": "Категорически нельзя прыгать с дивана/кровати. Используйте пандусы и ступеньки. Поддерживайте стройную кондицию — каждый лишний грамм увеличивает нагрузку на позвоночник. При первых признаках боли (скулит при движении, отказ ходить) — немедленно к ветеринару.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Сибирский хаски / Siberian Husky",
+  "breedSlugs": [
+   "siberian-husky"
+  ],
+  "problemsRu": "Аутоиммунные заболевания (например, увеодерматологический синдром). Также: катаракта, глаукома, гипотиреоз, проблемы с кожей (цинк-зависимый дерматоз).",
+  "adviceRu": "Ежегодный осмотр глаз. Не допускайте перегрева — порода плохо переносит жару. Сбалансированный рацион с достатком цинка.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Померанский шпиц / Pomeranian",
+  "breedSlugs": [
+   "pomeranian"
+  ],
+  "problemsRu": "Вывих коленной чашечки, трахеальный коллапс, потеря шерсти (алопеция X). Также: зубные проблемы, болезнь Виллебранда.",
+  "adviceRu": "Используйте шлейку, а не ошейник. Регулярная чистка зубов. При алопеции — проверка щитовидной железы и половых гормонов.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Чау-чау / Chow Chow",
+  "breedSlugs": [
+   "chow-chow"
+  ],
+  "problemsRu": "Энтропион (заворот века), дисплазия суставов, гипотиреоз. Также: кожные проблемы (складки), аутоиммунные заболевания.",
+  "adviceRu": "Регулярный осмотр глаз. Контроль веса.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Бигль / Beagle",
+  "breedSlugs": [
+   "beagle"
+  ],
+  "problemsRu": "Эпилепсия — первый приступ обычно в возрасте 6 мес. – 3 года. Также: гипотиреоз, вывих коленной чашечки, ожирение, болезни глаз (глаукома).",
+  "adviceRu": "При эпилепсии — пожизненная терапия, позволяющая сократить частоту приступов. Контроль веса — бигли склонны к перееданию.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Бассет-хаунд / Basset Hound",
+  "breedSlugs": [
+   "basset-hound"
+  ],
+  "problemsRu": "Болезнь межпозвоночных дисков (IVDD), выворот/заворот века, ушные инфекции, вздутие.",
+  "adviceRu": "Регулярная чистка ушей. Контроль веса. Ограничение прыжков.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Далматин / Dalmatian",
+  "breedSlugs": [
+   "dalmatian"
+  ],
+  "problemsRu": "Мочекаменная болезнь (уратные камни) из-за нарушения метаболизма мочевой кислоты. Также: глухота (наследственная).",
+  "adviceRu": "Специальная диета с низким содержанием пуринов. Обеспечение постоянного доступа к воде. Проверка слуха у щенков (BAER-тест).",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Веймаранер / Weimaraner",
+  "breedSlugs": [
+   "weimaraner"
+  ],
+  "problemsRu": "Вздутие живота (GDV), дисплазия суставов, гипотиреоз. Также: спинальная дизрафия.",
+  "adviceRu": "Кормление небольшими порциями, избегание активности сразу после еды.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Английский сеттер / English Setter",
+  "breedSlugs": [
+   "english-setter"
+  ],
+  "problemsRu": "Глухота, дисплазия суставов, гипотиреоз. Также: аллергии.",
+  "adviceRu": "Проверка слуха у щенков. Контроль кожных реакций.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Курцхаар / German Shorthaired Pointer",
+  "breedSlugs": [
+   "german-shorthaired-pointer"
+  ],
+  "problemsRu": "Аортальный стеноз, дисплазия, вздутие. Также: кожные проблемы.",
+  "adviceRu": "Кардиологический осмотр. Запрос тестов на дисплазию у родителей.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Лабрадор-ретривер / Labrador Retriever",
+  "breedSlugs": [
+   "labrador-retriever"
+  ],
+  "problemsRu": "Ожирение — главная проблема породы, ведущая к проблемам с суставами и сердцем. Также: дисплазия, разрыв крестообразной связки,Exercise-Induced Collapse (EIC).",
+  "adviceRu": "Строгий контроль порций, никаких подачек со стола. Регулярные прогулки. Запросите тест на EIC у заводчика.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Золотистый ретривер / Golden Retriever",
+  "breedSlugs": [
+   "golden-retriever"
+  ],
+  "problemsRu": "Аллергии (кожный зуд, хот-споты). Также: дисплазия, гипотиреоз, катаракта, высокий риск рака (особенно гемангиосаркома и лимфома).",
+  "adviceRu": "Регулярный осмотр кожи. При зуде — немедленно к ветеринару, чтобы избежать вторичных инфекций. Ежегодные онкологические осмотры.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Кокер-спаниель / Cocker Spaniel",
+  "breedSlugs": [
+   "american-cocker-spaniel",
+   "english-cocker-spaniel"
+  ],
+  "problemsRu": "Ушные инфекции из-за длинных висячих ушей. Также: болезни глаз (катаракта, глаукома), кожные аллергии.",
+  "adviceRu": "Чистка ушей каждые 2 недели, выстригание волос из ушной раковины. При покраснении или запахе — к ветеринару.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Английский спрингер-спаниель / English Springer Spaniel",
+  "breedSlugs": [
+   "english-springer-spaniel"
+  ],
+  "problemsRu": "Дисплазия, PRA, эпилепсия. Также: аутоиммунные заболевания.",
+  "adviceRu": "Офтальмологический осмотр. Запрос тестов на PRA.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Чихуахуа / Chihuahua",
+  "breedSlugs": [
+   "chihuahua"
+  ],
+  "problemsRu": "Коллапс трахеи — хрипящий кашель, особенно при натяжении поводка. Также: вывих коленной чашечки, гидроцефалия, гипогликемия у щенков.",
+  "adviceRu": "Только шлейка! Никаких ошейников. Контроль уровня сахара у щенков (частые кормления).",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Кавалер-кинг-чарльз-спаниель / Cavalier King Charles Spaniel",
+  "breedSlugs": [
+   "cavalier-king-charles-spaniel"
+  ],
+  "problemsRu": "Миксоматозная дегенерация митрального клапана (MMVD) — сердечное заболевание, часто с ранним началом. Также: сирингомиелия (неврологическое заболевание, «чесотка» шеи и плеч).",
+  "adviceRu": "Ежегодное ЭхоКГ с 1 года. При признаках сирингомиелии (почёсывание шеи без причины) — МРТ.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Мопс / Pug",
+  "breedSlugs": [
+   "pug"
+  ],
+  "problemsRu": "Брахицефальный синдром (BOAS), проблемы с глазами (выпадение глазного яблока, язвы роговицы), кожные складки.",
+  "adviceRu": "Не тяните за поводок. Промывайте глаза. Следите за дыханием.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Пудель (все размеры) / Poodle",
+  "breedSlugs": [
+   "poodle"
+  ],
+  "problemsRu": "Глаукома, PRA, болезнь Аддисона, эпилепсия, дисплазия. Также: кожные проблемы (аллергии).",
+  "adviceRu": "Офтальмологический осмотр. При вялости, рвоте, слабости — проверка на болезнь Аддисона.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Мальтезе / Maltese",
+  "breedSlugs": [
+   "maltese"
+  ],
+  "problemsRu": "Синдром «маленькой белой дрожащей собаки» (мозжечковая атаксия). Также: вывих коленной чашечки, зубные проблемы, гипогликемия.",
+  "adviceRu": "При треморе и нарушении координации — неврологический осмотр. Регулярная чистка зубов.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Грейхаунд, Уиппет / Greyhound, Whippet",
+  "breedSlugs": [
+   "greyhound",
+   "whippet"
+  ],
+  "problemsRu": "Чувствительность к анестезии (особенности метаболизма). Также: остеосаркома, проблемы с сердцем.",
+  "adviceRu": "Предупредите ветеринара о породе перед любой анестезией.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Афганская борзая / Afghan Hound",
+  "breedSlugs": [
+   "afghan-hound"
+  ],
+  "problemsRu": "Наследственная катаракта, дисплазия, гипотиреоз.",
+  "adviceRu": "Офтальмологический осмотр.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Дворняжка / Mongrel (Stray dog)",
+  "breedSlugs": [
+   "mixed"
+  ],
+  "problemsRu": "Миф о «неубиваемом здоровье» не подтверждается статистикой. У дворняжек нет породных предрасположенностей, но есть общие риски: травмы, паразиты, инфекции (если собака с улицы), зубной камень, артрит в пожилом возрасте.",
+  "adviceRu": "После подбора с улицы — полное обследование у ветеринара (анализы на инфекции, паразитов, вакцинация). Регулярная профилактика блох/клещей.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Метис (помесь двух пород) / Mixed-breed (Crossbreed)",
+  "breedSlugs": [
+   "mixed"
+  ],
+  "problemsRu": "«Гибридная сила» (hybrid vigor) работает не всегда. Если скрещиваются две породы с одинаковой предрасположенностью (например, лабрадор + пудель = лабрадудль), метис может унаследовать дисплазию, болезнь Аддисона, эпилепсию от обоих родителей. У метисов также выше число уникальных генетических вариантов, связанных с болезнями.",
+  "adviceRu": "Знайте «породный состав» метиса. Если известны породы родителей — запросите у заводчика (если это «дизайнерская» помесь) тесты на характерные для этих пород заболевания. При подборе с улицы — полное обследование.",
+  "source": "Health-features.xlsx"
+ },
+ {
+  "title": "Французский бульдог / French Bulldog",
+  "breedSlugs": [
+   "french-bulldog"
+  ],
+  "problemsRu": "Брахицефальный синдром (БОАС), аллергии, грыжи дисков.",
+  "problemsEn": "BOAS, allergies, spinal issues (hemivertebrae).",
+  "risksRu": "Высокий риск теплового удара, не умеют плавать (тонут).",
+  "risksEn": "High heat stroke risk, cannot swim (they sink).",
+  "adviceRu": "Только шлейка, строгий контроль веса, кондиционер летом.",
+  "adviceEn": "Harness only, strict weight control, AC in summer.",
+  "source": "Brakhitsefaly-i-Dekorativnye-porody-Brachycephalics-Toy-Breeds.xlsx"
+ },
+ {
+  "title": "Мопс / Pug",
+  "breedSlugs": [
+   "pug"
+  ],
+  "problemsRu": "Язвы роговицы, проптоз (выпадение глаза), ожирение.",
+  "problemsEn": "Corneal ulcers, eye proptosis, obesity.",
+  "risksRu": "Требуют постоянного климат-контроля, храпят.",
+  "risksEn": "Need constant climate control, loud snoring.",
+  "adviceRu": "Беречь глаза от веток и пыли, не перекармливать.",
+  "adviceEn": "Protect eyes from branches/dust, strict diet.",
+  "source": "Brakhitsefaly-i-Dekorativnye-porody-Brachycephalics-Toy-Breeds.xlsx"
+ },
+ {
+  "title": "Чихуахуа / Chihuahua",
+  "breedSlugs": [
+   "chihuahua"
+  ],
+  "problemsRu": "Коллапс трахеи, вывих коленной чашечки, гипогликемия.",
+  "problemsEn": "Tracheal collapse, luxating patella, hypoglycemia.",
+  "risksRu": "Хрупкие кости (риск перелома при прыжке с рук).",
+  "risksEn": "Fragile bones (fracture risk if dropped/jumping).",
+  "adviceRu": "Ежедневная чистка зубов, запрет на ошейники.",
+  "adviceEn": "Daily teeth brushing, strictly no collars.",
+  "source": "Brakhitsefaly-i-Dekorativnye-porody-Brachycephalics-Toy-Breeds.xlsx"
+ },
+ {
+  "title": "Йоркширский терьер / Yorkshire Terrier",
+  "breedSlugs": [
+   "yorkshire-terrier"
+  ],
+  "problemsRu": "Пародонтит, портосистемный шунт (печень), коллапс трахеи.",
+  "problemsEn": "Periodontal disease, portosystemic shunt, tracheal collapse.",
+  "risksRu": "Быстрое образование зубного камня, зябкость.",
+  "risksEn": "Rapid tartar buildup, easily gets cold.",
+  "adviceRu": "Снятие зубного камня раз в год, одежда зимой.",
+  "adviceEn": "Annual dental scaling, winter clothing.",
+  "source": "Brakhitsefaly-i-Dekorativnye-porody-Brachycephalics-Toy-Breeds.xlsx"
+ },
+ {
+  "title": "Кавалер-кинг-чарльз-спаниель / Cavalier King Charles Spaniel",
+  "breedSlugs": [
+   "cavalier-king-charles-spaniel"
+  ],
+  "problemsRu": "Болезнь митрального клапана (МВД), сирингомиелия.",
+  "problemsEn": "Mitral Valve Disease (MVD), Syringomyelia.",
+  "risksRu": "Почти 100% шанс проблем с сердцем к 10 годам.",
+  "risksEn": "Nearly 100% chance of heart issues by age 10.",
+  "adviceRu": "Ежегодное УЗИ сердца (ЭхоКГ) с 3 лет.",
+  "adviceEn": "Annual echocardiograms starting at age 3.",
+  "source": "Brakhitsefaly-i-Dekorativnye-porody-Brachycephalics-Toy-Breeds.xlsx"
+ },
+ {
+  "title": "Померанский шпиц / Pomeranian",
+  "breedSlugs": [
+   "pomeranian"
+  ],
+  "problemsRu": "Вывих надколенника, гипотиреоз, ранняя потеря зубов.",
+  "problemsEn": "Luxating patella, hypothyroidism, early tooth loss.",
+  "risksRu": "Склонность к лаю, хрупкая трахея.",
+  "risksEn": "Prone to barking, fragile trachea.",
+  "adviceRu": "Хондропротекторы для суставов, стрижка когтей.",
+  "adviceEn": "Joint supplements, regular nail trimming.",
+  "source": "Brakhitsefaly-i-Dekorativnye-porody-Brachycephalics-Toy-Breeds.xlsx"
+ },
+ {
+  "title": "Немецкий дог / Сенбернар / Great Dane / Saint Bernard",
+  "breedSlugs": [
+   "great-dane",
+   "st-bernard"
+  ],
+  "problemsRu": "Заворот желудка, остеохондроз, кардиомиопатия.",
+  "problemsEn": "Bloat (GDV), osteochondrosis, cardiomyopathy.",
+  "risksRu": "Очень короткая жизнь (6-8 лет), дорогие операции.",
+  "risksEn": "Very short lifespan (6-8 yrs), expensive surgeries.",
+  "adviceRu": "Кормление с подставки (спорно, лучше медленные миски), покой после еды.",
+  "adviceEn": "Slow feeders, strict rest after meals.",
+  "source": "Giganty-Molossy-i-Besporodnye-sobaki-Giants-Molossers-Mixed-Village-Dogs.xlsx"
+ },
+ {
+  "title": "Кане-корсо / Мастино / Cane Corso / Mastino",
+  "breedSlugs": [
+   "cane-corso"
+  ],
+  "problemsRu": "Демодекоз, вишневый глаз, дисплазия локтя.",
+  "problemsEn": "Demodex (mange), cherry eye, elbow dysplasia.",
+  "risksRu": "Склонны к кожным паразитам из-за короткой шерсти.",
+  "risksEn": "Prone to skin parasites due to short coat.",
+  "adviceRu": "Обработка от клещей круглый год, осмотр век.",
+  "adviceEn": "Year-round tick prevention, eyelid checks.",
+  "source": "Giganty-Molossy-i-Besporodnye-sobaki-Giants-Molossers-Mixed-Village-Dogs.xlsx"
+ },
+ {
+  "title": "Кавказская / Среднеазиатская овчарка / Caucasian / Central Asian Shepherd",
+  "breedSlugs": [
+   "caucasian-shepherd-dog",
+   "central-asian-shepherd-dog"
+  ],
+  "problemsRu": "Дисплазия, сердечная недостаточность, низкий болевой порог.",
+  "problemsEn": "Dysplasia, heart failure, low pain threshold.",
+  "risksRu": "Скрывают боль до последнего (инстинкт выживания).",
+  "risksEn": "Hide pain until it's critical (survival instinct).",
+  "adviceRu": "Полная диспансеризация раз в год, тактильный осмотр.",
+  "adviceEn": "Annual full check-ups, thorough physical palpation.",
+  "source": "Giganty-Molossy-i-Besporodnye-sobaki-Giants-Molossers-Mixed-Village-Dogs.xlsx"
+ },
+ {
+  "title": "Метис (Кроссбрид) / Crossbreed / Designer Dog",
+  "breedSlugs": [
+   "mixed"
+  ],
+  "problemsRu": "Эффект гетерозиса (крепкое здоровье), но возможны скрытые гены.",
+  "problemsEn": "Hybrid vigor, but unpredictable hidden genes.",
+  "risksRu": "Невозможно предугадать размер и психику взрослой собаки.",
+  "risksEn": "Cannot predict adult size or temperament.",
+  "adviceRu": "Коммерческий ДНК-тест (Embark) для выявления скрытых рисков.",
+  "adviceEn": "Commercial DNA test (Embark) to reveal hidden risks.",
+  "source": "Giganty-Molossy-i-Besporodnye-sobaki-Giants-Molossers-Mixed-Village-Dogs.xlsx"
+ },
+ {
+  "title": "Дворняга (Уличная собака) / Village Dog / Mongrel",
+  "breedSlugs": [
+   "mixed"
+  ],
+  "problemsRu": "Генетически самые здоровые, но склонны к паразитам и зубному камню.",
+  "problemsEn": "Genetically healthiest, but prone to parasites/tartar.",
+  "risksRu": "Психологические травмы, страхи, пищевая агрессия.",
+  "risksEn": "Psychological trauma, fears, food aggression.",
+  "adviceRu": "Качественная дегельминтизация, терпение и работа с кинологом.",
+  "adviceEn": "Quality deworming, patience, and behavioral training.",
+  "source": "Giganty-Molossy-i-Besporodnye-sobaki-Giants-Molossers-Mixed-Village-Dogs.xlsx"
+ },
+ {
+  "title": "Немецкая овчарка / German Shepherd",
+  "breedSlugs": [
+   "german-shepherd"
+  ],
+  "problemsRu": "Дисплазия, дегенеративная миелопатия (DM), экзостоз.",
+  "problemsEn": "Dysplasia, degenerative myelopathy (DM), exostosis.",
+  "risksRu": "Слабые задние лапы в старости, сильная линька.",
+  "risksEn": "Weak hind legs in old age, heavy shedding.",
+  "adviceRu": "Ортпедический матрас, ДНК-тест на DM, плавание.",
+  "adviceEn": "Orthopedic bed, DNA test for DM, swimming.",
+  "source": "Pastushi-i-Rabochie-porody-Herding-Working-Breeds.xlsx"
+ },
+ {
+  "title": "Бордер-колли / Австралийская овчарка / Border Collie / Aussie",
+  "breedSlugs": [
+   "australian-shepherd",
+   "border-collie"
+  ],
+  "problemsRu": "Мутация MDR1, аномалия глаз колли (CEA), эпилепсия.",
+  "problemsEn": "MDR1 mutation, Collie Eye Anomaly (CEA), epilepsy.",
+  "risksRu": "Смертельная реакция на стандартные лекарства и наркоз.",
+  "risksEn": "Fatal reaction to common drugs and anesthesia.",
+  "adviceRu": "Обязательный ДНК-тест на MDR1 перед визитом к вету.",
+  "adviceEn": "Mandatory MDR1 DNA test before vet visits.",
+  "source": "Pastushi-i-Rabochie-porody-Herding-Working-Breeds.xlsx"
+ },
+ {
+  "title": "Сибирский хаски / Siberian Husky",
+  "breedSlugs": [
+   "siberian-husky"
+  ],
+  "problemsRu": "Дефицит цинка (дерматоз), катаракта, дисплазия.",
+  "problemsEn": "Zinc deficiency (dermatosis), cataracts, dysplasia.",
+  "risksRu": "Плохо усваивают цинк из обычного корма.",
+  "risksEn": "Poor zinc absorption from standard diets.",
+  "adviceRu": "Добавки цинка, проверка глаз у офтальмолога.",
+  "adviceEn": "Zinc supplements, veterinary ophthalmologist checks.",
+  "source": "Pastushi-i-Rabochie-porody-Herding-Working-Breeds.xlsx"
+ },
+ {
+  "title": "Доберман / Doberman",
+  "breedSlugs": [
+   "dobermann"
+  ],
+  "problemsRu": "Дилатационная кардиомиопатия (DCM), синдром Вобблера.",
+  "problemsEn": "Dilated Cardiomyopathy (DCM), Wobbler syndrome.",
+  "risksRu": "Скрытые болезни сердца, внезапная остановка сердца.",
+  "risksEn": "Hidden heart disease, sudden cardiac arrest.",
+  "adviceRu": "Холтер-мониторинг и ЭхоКГ ежегодно с 3 лет.",
+  "adviceEn": "Annual Holter monitor & EchoCG starting at age 3.",
+  "source": "Pastushi-i-Rabochie-porody-Herding-Working-Breeds.xlsx"
+ },
+ {
+  "title": "Ротвейлер / Rottweiler",
+  "breedSlugs": [
+   "rottweiler"
+  ],
+  "problemsRu": "Остеосаркома, стеноз аорты, разрыв крестообразной связки.",
+  "problemsEn": "Osteosarcoma, aortic stenosis, CCL tear.",
+  "risksRu": "Высокий риск рака костей, требуются сильные нагрузки.",
+  "risksEn": "High bone cancer risk, need heavy exercise.",
+  "adviceRu": "Осмотр конечностей при малейшей хромоте, онконастороженность.",
+  "adviceEn": "Check limbs at any limp, high cancer awareness.",
+  "source": "Pastushi-i-Rabochie-porody-Herding-Working-Breeds.xlsx"
+ },
+ {
+  "title": "Лабрадор-ретривер / Labrador Retriever",
+  "breedSlugs": [
+   "labrador-retriever"
+  ],
+  "problemsRu": "Дисплазия суставов, EIC (коллапс при нагрузке), ожирение.",
+  "problemsEn": "Joint dysplasia, EIC (Exercise-Induced Collapse), obesity.",
+  "risksRu": "Мутация гена POMC вызывает постоянный голод.",
+  "risksEn": "POMC gene mutation causes constant hunger.",
+  "adviceRu": "ДНК-тест на EIC, жесткая диета, медленные миски.",
+  "adviceEn": "DNA test for EIC, strict diet, slow feeder bowls.",
+  "source": "Retrivery-Spanieli-i-Okhotnichi-Retrievers-Spaniels-Sporting-Breeds.xlsx"
+ },
+ {
+  "title": "Золотистый ретривер / Golden Retriever",
+  "breedSlugs": [
+   "golden-retriever"
+  ],
+  "problemsRu": "Онкология (гемангиосаркома, лимфома), гипотиреоз.",
+  "problemsEn": "Cancer (hemangiosarcoma, lymphoma), hypothyroidism.",
+  "risksRu": "Высокий процент ранней смертности от рака.",
+  "risksEn": "High rate of early mortality from cancer.",
+  "adviceRu": "УЗИ брюшной полости (селезенка) раз в год с 5 лет.",
+  "adviceEn": "Annual abdominal ultrasound (spleen) from age 5.",
+  "source": "Retrivery-Spanieli-i-Okhotnichi-Retrievers-Spaniels-Sporting-Breeds.xlsx"
+ },
+ {
+  "title": "Английский кокер-спаниель / English Cocker Spaniel",
+  "breedSlugs": [
+   "english-cocker-spaniel"
+  ],
+  "problemsRu": "Семейная нефропатия (почки), глаукома, отиты.",
+  "problemsEn": "Familial nephropathy, glaucoma, ear infections.",
+  "risksRu": "Длинные уши постоянно пачкаются и преют.",
+  "risksEn": "Long ears constantly get dirty and infected.",
+  "adviceRu": "Сетка для миски (чтобы уши не лезли в еду), чистка ушей.",
+  "adviceEn": "Snood for eating, regular ear flushing.",
+  "source": "Retrivery-Spanieli-i-Okhotnichi-Retrievers-Spaniels-Sporting-Breeds.xlsx"
+ },
+ {
+  "title": "Веймаранер / Weimaraner",
+  "breedSlugs": [
+   "weimaraner"
+  ],
+  "problemsRu": "Заворот желудка (GDV), аутоиммунные заболевания.",
+  "problemsEn": "Bloat (GDV), autoimmune diseases.",
+  "risksRu": "Внезапная смерть от заворота желудка.",
+  "risksEn": "Sudden death risk from bloat.",
+  "adviceRu": "Профилактическая гастропексия (подшивание желудка).",
+  "adviceEn": "Prophylactic gastropexy surgery.",
+  "source": "Retrivery-Spanieli-i-Okhotnichi-Retrievers-Spaniels-Sporting-Breeds.xlsx"
+ },
+ {
+  "title": "Ирландский сеттер / Irish Setter",
+  "breedSlugs": [
+   "irish-setter"
+  ],
+  "problemsRu": "Остеосаркома, заворот желудка, дисплазия.",
+  "problemsEn": "Osteosarcoma, bloat, hip dysplasia.",
+  "risksRu": "Требуют огромных пространств для бега.",
+  "risksEn": "Require massive space for running.",
+  "adviceRu": "Отдых 2 часа после еды, онкоскрининг.",
+  "adviceEn": "Rest 2 hours post-meal, cancer screening.",
+  "source": "Retrivery-Spanieli-i-Okhotnichi-Retrievers-Spaniels-Sporting-Breeds.xlsx"
+ },
+ {
+  "title": "Такса / Dachshund",
+  "breedSlugs": [
+   "dachshund"
+  ],
+  "problemsRu": "Дископатия (IVDD), ожирение, проблемы с сердцем.",
+  "problemsEn": "Intervertebral Disc Disease (IVDD), obesity.",
+  "risksRu": "Высокий риск паралича задних лап.",
+  "risksEn": "High risk of hind leg paralysis.",
+  "adviceRu": "Пандусы вместо лестниц, нельзя стоять на задних лапах.",
+  "adviceEn": "Use ramps, no stairs, prevent standing on hind legs.",
+  "source": "Terery-Taksy-i-Gonchie-Terriers-Dachshunds-Hounds.xlsx"
+ },
+ {
+  "title": "Джек-рассел-терьер / Jack Russell Terrier",
+  "breedSlugs": [
+   "jack-russell-terrier"
+  ],
+  "problemsRu": "Вывих надколенника, болезнь Легга-Кальве-Пертеса, глухота.",
+  "problemsEn": "Luxating patella, Legg-Calve-Perthes, deafness.",
+  "risksRu": "Гиперактивность, разрушают дом без нагрузок.",
+  "risksEn": "Hyperactive, destructive without stimulation.",
+  "adviceRu": "Интеллектуальные игры (нюхательные коврики), спорт.",
+  "adviceEn": "Mental stimulation (snuffle mats), dog sports.",
+  "source": "Terery-Taksy-i-Gonchie-Terriers-Dachshunds-Hounds.xlsx"
+ },
+ {
+  "title": "Бультерьер / Bull Terrier",
+  "breedSlugs": [
+   "bull-terrier"
+  ],
+  "problemsRu": "Врожденная глухота, аллергии, почечная недостаточность.",
+  "problemsEn": "Congenital deafness, skin allergies, kidney failure.",
+  "risksRu": "Белые собаки часто рождаются глухими, ожоги на солнце.",
+  "risksEn": "White dogs often deaf, prone to sunburn.",
+  "adviceRu": "BAER-тест на слух, солнцезащитные кремы для собак.",
+  "adviceEn": "BAER hearing test, pet-safe sunscreen.",
+  "source": "Terery-Taksy-i-Gonchie-Terriers-Dachshunds-Hounds.xlsx"
+ },
+ {
+  "title": "Бигль / Beagle",
+  "breedSlugs": [
+   "beagle"
+  ],
+  "problemsRu": "Эпилепсия, гипотиреоз, отиты, ожирение.",
+  "problemsEn": "Epilepsy, hypothyroidism, ear infections, obesity.",
+  "risksRu": "Склонны к побегам по следу, прожорливы.",
+  "risksEn": "Prone to escaping on scents, food-motivated.",
+  "adviceRu": "Регулярная чистка ушей, кормление строго по граммам.",
+  "adviceEn": "Regular ear cleaning, strictly measured feeding.",
+  "source": "Terery-Taksy-i-Gonchie-Terriers-Dachshunds-Hounds.xlsx"
+ },
+ {
+  "title": "Бассет-хаунд / Basset Hound",
+  "breedSlugs": [
+   "basset-hound"
+  ],
+  "problemsRu": "Глаукома, дископатия, грибковые отиты.",
+  "problemsEn": "Glaucoma, IVDD, fungal ear infections.",
+  "risksRu": "Тяжелый корпус на коротких лапах убивает суставы.",
+  "risksEn": "Heavy body on short legs destroys joints.",
+  "adviceRu": "Гигиена складок и ушей, запрет на прыжки.",
+  "adviceEn": "Skin fold/ear hygiene, absolutely no jumping.",
+  "source": "Terery-Taksy-i-Gonchie-Terriers-Dachshunds-Hounds.xlsx"
+ }
+]
