@@ -1,0 +1,960 @@
+// =====================================================================================
+//  Help with a pet — схема БД (Prisma 6 / PostgreSQL 16)
+//
+//  Соответствие ТЗ §4. В тестовой версии все таблицы лежат в схеме `public`;
+//  логические схемы ТЗ (identity, pet, health, training, nutrition, finance, notify,
+//  content, admin) отражены префиксами разделов ниже. При переходе на prod можно
+//  включить previewFeatures = ["multiSchema"] и разнести модели по схемам через @@schema.
+//
+//  Соглашения (ТЗ §4.1):
+//   * PK — UUID (gen_random_uuid / uuid() Prisma). В ТЗ — UUIDv7; при необходимости
+//     заменить на генерацию UUIDv7 в приложении (см. src/common/ids.ts).
+//   * Время — timestamptz UTC; деньги — Decimal(12,2) + currency RUB; масса — Decimal(6,3) кг.
+//   * ПДн (ФИО, email) хранятся ЗАШИФРОВАННЫМИ (AES-256-GCM, см. src/common/crypto.service.ts),
+//     поиск по email — через HMAC-хеш (emailHash).
+//   * Миграции применяются командой `npx prisma migrate deploy` (ТЗ §3.5 п.11).
+// =====================================================================================
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Прямое подключение (мимо PgBouncer) для миграций — ТЗ §3.5 п.10
+  directUrl = env("DIRECT_DATABASE_URL")
+}
+
+// ------------------------------------------------------------------ identity --------
+
+enum UserStatus {
+  active
+  blocked
+  pending_deletion
+  deleted
+}
+
+enum Sex {
+  male
+  female
+}
+
+model User {
+  id                    String     @id @default(uuid()) @db.Uuid
+  displayName           String?
+  firstNameEnc          String? // зашифровано (ПДн)
+  lastNameEnc           String? // зашифровано (ПДн)
+  middleNameEnc         String? // зашифровано (ПДн)
+  birthYear             Int?
+  sex                   Sex?
+  emailEnc              String // зашифровано (ПДн)
+  emailHash             String     @unique // HMAC-SHA256(lower(trim(email)))
+  emailMasked           String // a***@mail.ru — для списков в админке без раскрытия ПДн
+  locale                String     @default("ru")
+  timezone              String     @default("Asia/Yekaterinburg")
+  regionCode            String? // tyumen | sverdlovsk | other
+  unitsSystem           String     @default("metric")
+  experienceLevel       String? // none | basic | experienced | pro
+  goals                 String[]   @default([])
+  status                UserStatus @default(active)
+  onboardingCompletedAt DateTime?
+  deletionRequestedAt   DateTime?
+  deletionScheduledAt   DateTime?
+  storageUsedBytes      BigInt     @default(0)
+  storageQuotaBytes     BigInt     @default(2147483648) // 2 ГБ (ТЗ §2.13)
+  lastActiveAt          DateTime?
+  adminNote             String? // внутренняя заметка менеджера (не видна пользователю)
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+  deletedAt             DateTime?
+
+  settings      UserSettings?
+  sessions      AuthSession[]
+  devices       UserDevice[]
+  consents      UserConsent[]
+  recoveryCodes RecoveryCode[]
+  pets          Pet[]              @relation("PetOwner")
+  memberships   PetMember[]
+  expenses      Expense[]
+  inbox         UserNotification[]
+  userClinics   UserClinic[]
+  symptomChecks SymptomCheck[]
+  tickets       SupportTicket[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model UserSettings {
+  userId               String   @id @db.Uuid
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activePetId          String?  @db.Uuid
+  theme                String   @default("system") // light | dark | system
+  quietHoursEnabled    Boolean  @default(true)
+  quietHoursStart      String   @default("22:00")
+  quietHoursEnd        String   @default("08:00")
+  pushEnabled          Boolean  @default(true)
+  marketingPushOptIn   Boolean  @default(false)
+  analyticsOptIn       Boolean  @default(false)
+  crossBorderPushOptIn Boolean  @default(false) // согласие на FCM/HMS (ТЗ §5.5)
+  biometricLock        Boolean  @default(false)
+  updatedAt            DateTime @updatedAt
+}
+
+/// Одноразовые коды входа по email (ТЗ §2.1.2). Код хранится только как HMAC.
+model OtpCode {
+  id           String    @id @default(uuid()) @db.Uuid
+  targetHash   String
+  codeHash     String
+  purpose      String    @default("login")
+  attemptsLeft Int       @default(5)
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  requestIp    String?
+  deviceId     String?
+  createdAt    DateTime  @default(now())
+
+  @@index([targetHash, createdAt])
+}
+
+/// Сессии и refresh-токены (ТЗ §2.1.7): opaque refresh, ротация, reuse detection по familyId.
+model AuthSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId         String?   @db.Uuid
+  refreshTokenHash String    @unique
+  familyId         String    @db.Uuid
+  issuedAt         DateTime  @default(now())
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  revokeReason     String?
+  ip               String?
+  userAgent        String?
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model RecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String // argon2id
+  batchId   String    @db.Uuid
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model UserDevice {
+  id                   String      @id @default(uuid()) @db.Uuid
+  userId               String      @db.Uuid
+  user                 User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  installId            String // генерируется приложением при установке
+  platform             String      @default("android")
+  osVersion            String?
+  appVersion           String?
+  appFlavor            String? // play | rustore | web
+  model                String?
+  gmsAvailable         Boolean     @default(false)
+  rustorePushAvailable Boolean     @default(false)
+  lastSeenAt           DateTime    @default(now())
+  createdAt            DateTime    @default(now())
+  pushTokens           PushToken[]
+
+  @@unique([userId, installId])
+}
+
+model PushToken {
+  id        String     @id @default(uuid()) @db.Uuid
+  deviceId  String     @db.Uuid
+  device    UserDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  userId    String     @db.Uuid
+  provider  String // rustore | fcm | hms
+  token     String     @unique
+  isValid   Boolean    @default(true)
+  failCount Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([userId])
+}
+
+/// Журнал согласий (ТЗ §5.4): фиксируется тип документа, версия, действие, IP, UA.
+model UserConsent {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  docType    String // terms | privacy | marketing | analytics | cross_border_push | sharing | health_disclaimer
+  docVersion String
+  action     String // granted | withdrawn
+  ip         String?
+  userAgent  String?
+  source     String? // android | web
+  occurredAt DateTime @default(now())
+
+  @@index([userId, docType])
+}
+
+// ------------------------------------------------------------------ admin ----------
+
+/// Сотрудники: администраторы и менеджеры веб-админки (ТЗ §6.1). Отдельно от пользователей.
+model AdminUser {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  fullName     String
+  passwordHash String // argon2id
+  totpSecret   String? // зашифрован; null — 2FA ещё не подключена (подключается при первом входе)
+  totpEnabled  Boolean   @default(false)
+  roles        String[] // superadmin | manager | content | veterinarian | support | analyst
+  isActive     Boolean   @default(true)
+  accessUntil  DateTime? // для внешних подрядчиков (veterinarian_ext)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+/// Журнал аудита действий администраторов (ТЗ §6.1, хранение 3 года).
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorType  String // admin | user | system
+  actorId    String?
+  actorEmail String?
+  action     String // напр. user.update, pii.unmask, campaign.send
+  entityType String?
+  entityId   String?
+  reason     String?
+  diff       Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Region {
+  id             String  @id @default(uuid()) @db.Uuid
+  code           String  @unique // tyumen | sverdlovsk | other
+  nameRu         String
+  nameEn         String
+  tickSeasonFrom Int? // месяц начала сезона клещей
+  tickSeasonTo   Int?
+  sortOrder      Int     @default(0)
+  isActive       Boolean @default(true)
+}
+
+model FeatureFlag {
+  key         String   @id
+  value       Json
+  description String?
+  updatedAt   DateTime @updatedAt
+}
+
+/// Минимальные версии приложения по flavor (force-update, ТЗ W-53 / A-140)
+model AppVersion {
+  flavor            String   @id // play | rustore
+  minVersionCode    Int      @default(1)
+  latestVersionCode Int      @default(1)
+  latestVersionName String   @default("0.1.0")
+  storeUrl          String?
+  updatedAt         DateTime @updatedAt
+}
+
+model FaqItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  question    String
+  answer      String
+  category    String?
+  sortOrder   Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SupportTicket {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject   String
+  message   String
+  status    String   @default("open") // open | in_progress | closed
+  reply     String?
+  repliedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ------------------------------------------------------------------ pet ------------
+
+model Breed {
+  id                      String   @id @default(uuid()) @db.Uuid
+  slug                    String   @unique
+  nameRu                  String
+  nameEn                  String
+  aliases                 String[] @default([])
+  fciGroup                String?
+  sizeClass               String // small | medium | large | giant
+  isMixed                 Boolean  @default(false)
+  adultWeightMinKg        Decimal? @db.Decimal(6, 3)
+  adultWeightMaxKg        Decimal? @db.Decimal(6, 3)
+  adultWeightMaleMedian   Decimal? @db.Decimal(6, 3)
+  adultWeightFemaleMedian Decimal? @db.Decimal(6, 3)
+  lifeExpectancyYears     Int?
+  energyLevel             Int      @default(3) // 1..5
+  trainability            Int      @default(3) // 1..5
+  independence            Int      @default(3) // 1..5
+  isHunting               Boolean  @default(false) // охотничьи/ездовые — подсветка для УрФО
+  descriptionRu           String?
+  curationWave            Int      @default(1)
+  isPublished             Boolean  @default(true)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  pets        Pet[]
+  healthRisks BreedHealthRisk[]
+  norms       BreedNorm[]
+  traits      BreedTrait[]
+}
+
+/// Весовые нормы (перцентили) по полу и возрасту, ТЗ §2.4.3
+model BreedNorm {
+  id        String  @id @default(uuid()) @db.Uuid
+  breedId   String  @db.Uuid
+  breed     Breed   @relation(fields: [breedId], references: [id], onDelete: Cascade)
+  sex       Sex
+  ageMonths Int
+  p3        Decimal @db.Decimal(6, 3)
+  p25       Decimal @db.Decimal(6, 3)
+  p50       Decimal @db.Decimal(6, 3)
+  p75       Decimal @db.Decimal(6, 3)
+  p97       Decimal @db.Decimal(6, 3)
+
+  @@unique([breedId, sex, ageMonths])
+}
+
+model BreedHealthRisk {
+  id            String    @id @default(uuid()) @db.Uuid
+  breedId       String    @db.Uuid
+  breed         Breed     @relation(fields: [breedId], references: [id], onDelete: Cascade)
+  title         String
+  problemsRu    String
+  risksRu       String?
+  adviceRu      String?
+  source        String?
+  vetReviewedBy String?
+  vetReviewedAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([breedId])
+}
+
+model BreedTrait {
+  id               String   @id @default(uuid()) @db.Uuid
+  breedId          String   @db.Uuid
+  breed            Breed    @relation(fields: [breedId], references: [id], onDelete: Cascade)
+  traitKey         String
+  adviceRu         String
+  linkedSkillCodes String[] @default([])
+}
+
+/// Пороги возрастных стадий по размерному классу (ТЗ §2.4.2), редактируются ветеринаром.
+model LifeStageRule {
+  id          String   @id @default(uuid()) @db.Uuid
+  sizeClass   String   @unique
+  puppyUntilM Int
+  seniorFromM Int
+  version     Int      @default(1)
+  approvedBy  String?
+  updatedAt   DateTime @updatedAt
+}
+
+model Pet {
+  id                    String    @id @default(uuid()) @db.Uuid
+  ownerUserId           String    @db.Uuid
+  owner                 User      @relation("PetOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  name                  String
+  breedId               String    @db.Uuid
+  breed                 Breed     @relation(fields: [breedId], references: [id], onDelete: Restrict)
+  isMixed               Boolean   @default(false)
+  expectedAdultWeightKg Decimal?  @db.Decimal(6, 3)
+  birthDate             DateTime  @db.Date
+  birthDateApprox       Boolean   @default(false)
+  sex                   Sex
+  isNeutered            Boolean   @default(false)
+  neuteredAt            DateTime? @db.Date
+  currentWeightKg       Decimal?  @db.Decimal(6, 3)
+  activityLevel         String    @default("normal") // low | normal | high | working
+  housingType           String? // indoor | outdoor | mixed
+  regionCode            String?
+  chipNumber            String?
+  color                 String?
+  lifeStage             String // puppy | adult | senior (вычисляется)
+  sizeClass             String // small | medium | large | giant (вычисляется)
+  avatarUrl             String?
+  archivedAt            DateTime?
+  sortOrder             Int       @default(0)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  deletedAt             DateTime?
+
+  members            PetMember[]
+  weightLogs         PetWeightLog[]
+  stageHistory       PetStageHistory[]
+  vaccinations       PetVaccination[]
+  parasiteTreatments PetParasiteTreatment[]
+  medCourses         MedCourse[]
+  vetVisits          VetVisit[]
+  documents          VetDocument[]
+  trainingPlans      TrainingPlan[]
+  skillProgress      PetSkillProgress[]
+  trainingSessions   TrainingSession[]
+  recommendations    TrainingRecommendation[]
+  nutritionPlans     NutritionPlan[]
+  feedingLogs        FeedingLog[]
+  expenses           Expense[]
+  activityLogs       ActivityLog[]
+
+  @@index([ownerUserId])
+  @@index([breedId])
+}
+
+model PetMember {
+  id          String    @id @default(uuid()) @db.Uuid
+  petId       String    @db.Uuid
+  pet         Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  userId      String    @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        String // owner | co_owner | caretaker
+  status      String    @default("active")
+  accessUntil DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([petId, userId])
+}
+
+model PetWeightLog {
+  id               String   @id @default(uuid()) @db.Uuid
+  petId            String   @db.Uuid
+  pet              Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  measuredAt       DateTime @db.Date
+  weightKg         Decimal  @db.Decimal(6, 3)
+  bcsScore         Int?
+  note             String?
+  recordedByUserId String?  @db.Uuid
+  clientUuid       String?  @unique // идемпотентность offline-записей (ТЗ §8.2)
+  createdAt        DateTime @default(now())
+
+  @@index([petId, measuredAt])
+}
+
+model PetStageHistory {
+  id         String   @id @default(uuid()) @db.Uuid
+  petId      String   @db.Uuid
+  pet        Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  fromStage  String?
+  toStage    String
+  reason     String
+  occurredAt DateTime @default(now())
+}
+
+// ------------------------------------------------------------------ health ---------
+
+model VaccineType {
+  id                String   @id @default(uuid()) @db.Uuid
+  code              String   @unique
+  nameRu            String
+  manufacturers     String[] @default([])
+  minAgeWeeks       Int
+  revaccDays        Int?
+  isLegallyRequired Boolean  @default(false)
+  isActive          Boolean  @default(true)
+
+  rules        VaccineProtocolRule[]
+  vaccinations PetVaccination[]
+}
+
+/// Движок правил графика прививок (ТЗ §2.6.1)
+model VaccineProtocolRule {
+  id                   String      @id @default(uuid()) @db.Uuid
+  regionCode           String      @default("base") // base | tyumen | sverdlovsk
+  vaccineTypeId        String      @db.Uuid
+  vaccineType          VaccineType @relation(fields: [vaccineTypeId], references: [id], onDelete: Restrict)
+  doseNumber           Int
+  minAgeWeeks          Int
+  intervalDaysFromPrev Int?
+  isMandatory          Boolean     @default(true)
+  note                 String?
+  version              Int         @default(1)
+  approvedBy           String?
+}
+
+model PetVaccination {
+  id               String       @id @default(uuid()) @db.Uuid
+  petId            String       @db.Uuid
+  pet              Pet          @relation(fields: [petId], references: [id], onDelete: Cascade)
+  vaccineTypeId    String?      @db.Uuid
+  vaccineType      VaccineType? @relation(fields: [vaccineTypeId], references: [id], onDelete: SetNull)
+  title            String
+  doseNumber       Int?
+  status           String       @default("planned") // planned | done | overdue | skipped
+  plannedDate      DateTime?    @db.Date
+  performedDate    DateTime?    @db.Date
+  productName      String?
+  batchNumber      String?
+  clinicName       String?
+  vetName          String?
+  nextDueDate      DateTime?    @db.Date
+  note             String?
+  skipReason       String?
+  source           String       @default("protocol") // protocol | manual
+  recordedByUserId String?      @db.Uuid
+  remindedOffsets  Int[]        @default([]) // какие напоминания (−7/−3/−1/0 дней) уже отправлены
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([petId, plannedDate])
+}
+
+model ParasiteProduct {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String
+  form              String // tablet | drops | collar | spray
+  activeIngredient  String[] @default([])
+  spectrum          String[] @default([]) // ticks | fleas | helminths
+  durationDays      Int
+  minAgeWeeks       Int      @default(8)
+  weightRanges      Json? // [{fromKg, toKg, dose}]
+  contraindications String?
+  isPublished       Boolean  @default(true)
+
+  treatments PetParasiteTreatment[]
+}
+
+model PetParasiteTreatment {
+  id            String           @id @default(uuid()) @db.Uuid
+  petId         String           @db.Uuid
+  pet           Pet              @relation(fields: [petId], references: [id], onDelete: Cascade)
+  productId     String?          @db.Uuid
+  product       ParasiteProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  target        String[]         @default([])
+  status        String           @default("planned")
+  plannedDate   DateTime?        @db.Date
+  performedDate DateTime?        @db.Date
+  nextDueDate   DateTime?        @db.Date
+  note          String?
+  createdAt     DateTime         @default(now())
+}
+
+model Medication {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  inn             String?
+  form            String?
+  defaultDoseUnit String   @default("tab")
+  dosePerKg       Decimal? @db.Decimal(8, 3)
+  rxRequired      Boolean  @default(false)
+  instructionsRu  String?
+  isPublished     Boolean  @default(true)
+
+  courses MedCourse[]
+}
+
+/// Курс лекарства (мастер 5 шагов, ТЗ §2.6.3)
+model MedCourse {
+  id           String      @id @default(uuid()) @db.Uuid
+  petId        String      @db.Uuid
+  pet          Pet         @relation(fields: [petId], references: [id], onDelete: Cascade)
+  medicationId String?     @db.Uuid
+  medication   Medication? @relation(fields: [medicationId], references: [id], onDelete: SetNull)
+  customName   String?
+  doseValue    Decimal     @db.Decimal(8, 3)
+  doseUnit     String // mg | ml | tab | cap | IU
+  timesLocal   String[] // ["08:00","20:00"]
+  withFood     Boolean     @default(false)
+  startDate    DateTime    @db.Date
+  endDate      DateTime?   @db.Date
+  isPrn        Boolean     @default(false)
+  isCritical   Boolean     @default(false) // обход тихих часов
+  status       String      @default("active") // active | completed | cancelled
+  note         String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  administrations MedAdministration[]
+}
+
+model MedAdministration {
+  id               String    @id @default(uuid()) @db.Uuid
+  courseId         String    @db.Uuid
+  course           MedCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  petId            String    @db.Uuid
+  scheduledAt      DateTime
+  actualAt         DateTime?
+  status           String    @default("pending") // pending | done | missed | snoozed | skipped
+  skipReason       String?
+  recordedByUserId String?   @db.Uuid
+  remindedAt       DateTime? // когда сервер создал напоминание (удалённый контур push)
+
+  @@unique([courseId, scheduledAt])
+  @@index([petId, scheduledAt])
+}
+
+model VetVisit {
+  id           String    @id @default(uuid()) @db.Uuid
+  petId        String    @db.Uuid
+  pet          Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  clinicName   String?
+  scheduledAt  DateTime?
+  visitedAt    DateTime?
+  reason       String?
+  diagnosis    String?
+  prescription String?
+  cost         Decimal?  @db.Decimal(12, 2)
+  status       String    @default("planned")
+  createdAt    DateTime  @default(now())
+}
+
+model VetDocument {
+  id         String    @id @default(uuid()) @db.Uuid
+  petId      String    @db.Uuid
+  pet        Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  fileKey    String // ключ в хранилище (локальный диск в dev / S3 в prod)
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  docType    String    @default("other") // certificate | analysis | prescription | discharge | other
+  docDate    DateTime? @db.Date
+  clinicName String?
+  note       String?
+  createdAt  DateTime  @default(now())
+}
+
+/// Симптомы для симптом-чекера (ТЗ §2.6.5). Упрощённый триаж: базовый уровень + red-flag.
+model Symptom {
+  id          String  @id @default(uuid()) @db.Uuid
+  code        String  @unique
+  nameRu      String
+  bodySystem  String
+  isRedFlag   Boolean @default(false)
+  baseUrgency String  @default("yellow") // red | orange | yellow | green
+  adviceRu    String?
+  sortOrder   Int     @default(0)
+  isPublished Boolean @default(true)
+}
+
+model SymptomCheck {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  petId        String?  @db.Uuid
+  symptomCodes String[]
+  answers      Json?
+  urgency      String
+  adviceRu     String
+  createdAt    DateTime @default(now())
+}
+
+model Clinic {
+  id               String    @id @default(uuid()) @db.Uuid
+  name             String
+  address          String
+  city             String // Тюмень | Екатеринбург
+  lat              Float?
+  lng              Float?
+  phone            String
+  website          String?
+  workingHours     String?
+  is24h            Boolean   @default(false)
+  acceptsEmergency Boolean   @default(true)
+  curationStatus   String    @default("draft") // draft | verified | stale
+  callVerifiedAt   DateTime?
+  isPublished      Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+/// «Моя клиника» — приватные контакты пользователя (не видны в админке, ТЗ §2.6.6)
+model UserClinic {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String
+  address   String?
+  is24h     Boolean  @default(false)
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+// ------------------------------------------------------------------ training -------
+
+model Skill {
+  id               String   @id @default(uuid()) @db.Uuid
+  code             String   @unique
+  nameRu           String
+  category         String // basic | obedience | household | socialization | tricks | correction
+  difficulty       Int      @default(1)
+  minAgeMonths     Int      @default(2)
+  maxAgeMonths     Int?
+  descriptionRu    String?
+  stepsRu          String[] @default([])
+  commonMistakesRu String[] @default([])
+  videoUrl         String?
+  avgDaysToLearn   Int      @default(7)
+  isPublished      Boolean  @default(true)
+
+  planItems TrainingPlanItem[]
+  progress  PetSkillProgress[]
+}
+
+model TrainingPlan {
+  id             String   @id @default(uuid()) @db.Uuid
+  petId          String   @db.Uuid
+  pet            Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  generatedBy    String   @default("rules_v1") // rules_v1 | admin
+  goals          String[] @default([])
+  startDate      DateTime @db.Date
+  endDate        DateTime @db.Date
+  status         String   @default("active")
+  dailyMinutes   Int      @default(10)
+  snapshotInputs Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  items TrainingPlanItem[]
+}
+
+model TrainingPlanItem {
+  id         String       @id @default(uuid()) @db.Uuid
+  planId     String       @db.Uuid
+  plan       TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  skillId    String       @db.Uuid
+  skill      Skill        @relation(fields: [skillId], references: [id], onDelete: Restrict)
+  weekNumber Int
+  orderIndex Int          @default(0)
+  targetReps Int          @default(10)
+  adminNote  String? // корректировка менеджера/кинолога из админки
+  createdAt  DateTime     @default(now())
+
+  @@unique([planId, skillId])
+}
+
+model PetSkillProgress {
+  id             String    @id @default(uuid()) @db.Uuid
+  petId          String    @db.Uuid
+  pet            Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  skillId        String    @db.Uuid
+  skill          Skill     @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  status         String    @default("not_started") // not_started | in_progress | learned | mastered
+  successCount   Int       @default(0)
+  sessionsCount  Int       @default(0)
+  locations      String[]  @default([])
+  learnedAt      DateTime?
+  masteredAt     DateTime?
+  lastPracticeAt DateTime?
+
+  @@unique([petId, skillId])
+}
+
+model TrainingSession {
+  id           String   @id @default(uuid()) @db.Uuid
+  petId        String   @db.Uuid
+  pet          Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  skillId      String?  @db.Uuid
+  startedAt    DateTime @default(now())
+  durationMin  Int
+  successLevel Int      @default(3) // 1..5
+  mood         String? // happy | neutral | tired | stressed
+  locationTag  String? // home | yard | park | street
+  note         String?
+  clientUuid   String?  @unique
+  createdAt    DateTime @default(now())
+
+  @@index([petId, startedAt])
+}
+
+/// Персональные рекомендации по дрессировке от менеджера/кинолога (вносятся в админке)
+model TrainingRecommendation {
+  id            String   @id @default(uuid()) @db.Uuid
+  petId         String   @db.Uuid
+  pet           Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  title         String
+  body          String
+  authorAdminId String?  @db.Uuid
+  authorName    String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// ------------------------------------------------------------------ nutrition ------
+
+model FoodProduct {
+  id          String   @id @default(uuid()) @db.Uuid
+  brand       String
+  name        String
+  flavor      String?
+  foodType    String   @default("сухой")
+  lifeStage   String // puppy | adult | senior
+  breedSize   String // small | medium | large | giant | all
+  kcalPer100g Decimal  @db.Decimal(7, 2) // обязательно (ТЗ §2.8.2)
+  proteinPct  Decimal? @db.Decimal(5, 2)
+  fatPct      Decimal? @db.Decimal(5, 2)
+  isPublished Boolean  @default(true)
+  source      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  plans NutritionPlan[]
+
+  @@index([brand])
+}
+
+model NutritionPlan {
+  id                String       @id @default(uuid()) @db.Uuid
+  petId             String       @db.Uuid
+  pet               Pet          @relation(fields: [petId], references: [id], onDelete: Cascade)
+  foodProductId     String?      @db.Uuid
+  foodProduct       FoodProduct? @relation(fields: [foodProductId], references: [id], onDelete: SetNull)
+  customKcalPer100g Decimal?     @db.Decimal(7, 2)
+  rerKcal           Int
+  merKcal           Int
+  coefficient       Decimal      @db.Decimal(4, 2)
+  coefficientReason String
+  dailyGrams        Int
+  mealsPerDay       Int
+  gramsPerMeal      Int
+  goal              String       @default("maintain") // maintain | lose | gain
+  needsVetConsult   Boolean      @default(false)
+  isActive          Boolean      @default(true)
+  calculatedAt      DateTime     @default(now())
+
+  @@index([petId])
+}
+
+model FeedingLog {
+  id       String   @id @default(uuid()) @db.Uuid
+  petId    String   @db.Uuid
+  pet      Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  fedAt    DateTime @default(now())
+  grams    Int?
+  appetite String?
+  note     String?
+}
+
+model ForbiddenFood {
+  id          String  @id @default(uuid()) @db.Uuid
+  nameRu      String
+  dangerLevel String // high | medium | low
+  toxicAgent  String?
+  symptomsRu  String?
+  actionRu    String?
+  isPublished Boolean @default(true)
+}
+
+// ------------------------------------------------------------------ finance --------
+
+model ExpenseCategory {
+  id       String    @id @default(uuid()) @db.Uuid
+  code     String    @unique
+  nameRu   String
+  icon     String?
+  colorHex String?
+  expenses Expense[]
+}
+
+model Expense {
+  id         String          @id @default(uuid()) @db.Uuid
+  userId     String          @db.Uuid
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  petId      String?         @db.Uuid
+  pet        Pet?            @relation(fields: [petId], references: [id], onDelete: SetNull)
+  categoryId String          @db.Uuid
+  category   ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  amount     Decimal         @db.Decimal(12, 2)
+  currency   String          @default("RUB")
+  spentOn    DateTime        @db.Date
+  title      String?
+  visibility String          @default("private") // private | members
+  createdAt  DateTime        @default(now())
+
+  @@index([userId, spentOn])
+}
+
+model ActivityLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  petId       String   @db.Uuid
+  pet         Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  type        String // walk | feeding | training | medication | treatment
+  startedAt   DateTime @default(now())
+  durationMin Int?
+  note        String?
+}
+
+// ------------------------------------------------------------------ notify ---------
+
+/// Шаблоны push (ТЗ §2.11, W-30). В payload — только opaque-идентификаторы, без ПДн.
+model NotificationTemplate {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  category  String // health | feeding | training | marketing | system
+  locale    String   @default("ru")
+  title     String
+  body      String
+  deeplink  String?
+  channelId String   @default("system") // health_critical | health_reminder | feeding | training | achievements | system
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Push-рассылка (W-32/33): сегмент + шаблон/текст, расписание, статус.
+model Campaign {
+  id             String    @id @default(uuid()) @db.Uuid
+  name           String
+  title          String
+  body           String
+  deeplink       String?
+  segment        Json // {regionCode?, lifeStage?, sizeClass?, breedIds?, onlyMarketingOptIn, platform?}
+  status         String    @default("draft") // draft | scheduled | sending | finished | cancelled
+  scheduledAt    DateTime?
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  audienceSize   Int       @default(0)
+  sentCount      Int       @default(0)
+  deliveredCount Int       @default(0)
+  openedCount    Int       @default(0)
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  notifications UserNotification[]
+}
+
+/// Центр уведомлений пользователя (A-24) — каждое отправленное push-сообщение.
+/// Мобильное приложение также забирает отсюда новые сообщения (fallback без push-провайдера).
+model UserNotification {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaignId   String?   @db.Uuid
+  campaign     Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  type         String // campaign | reminder | system
+  title        String
+  body         String
+  deeplink     String?
+  channelId    String    @default("system")
+  pushStatus   String    @default("pending") // pending | sent | failed | inbox_only
+  pushProvider String?
+  deliveredAt  DateTime? // приложение подтвердило получение (ACK)
+  readAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([campaignId])
+}

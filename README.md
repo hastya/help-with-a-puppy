@@ -1,150 +1,41 @@
-# 🐶 Help with a puppy
+# Help with a pet
 
-Веб-приложение для персонализированного ухода, обучения и медицинского
-сопровождения собак на основе **породы** и **возраста** питомца.
+Сервис для владельцев собак: календарь здоровья (прививки, обработки, лекарства), вес относительно нормы породы,
+питание (расчёт порций по справочнику 608 кормов), план дрессировки с рекомендациями специалистов, SOS (симптомы,
+стоп-лист продуктов, клиники 24/7) и отчётность. Реализация по ТЗ «To-Be Help with a pet v4».
 
-Реализовано как full-stack веб-приложение (адаптация мобильного ТЗ под
-web-интерфейс): REST API на Node.js + Express, база SQLite, и одностраничный
-адаптивный интерфейс в стиле **Material Design 3** с поддержкой тёмной темы.
+| Компонент | Технологии | Папка |
+|---|---|---|
+| Мобильное приложение Android (RuStore) | Kotlin 2.0, Jetpack Compose, Material 3, Retrofit, WorkManager, EncryptedSharedPreferences | [`android/`](android) |
+| API и фоновые задачи | Node.js 22, NestJS 11, Prisma 6, PostgreSQL 16, Redis 7 + BullMQ | [`backend/`](backend) |
+| Веб-кабинет пользователя и админка | Next.js 15, React 19, MUI 6, TanStack Query, Recharts | [`web/`](web) |
+| Инфраструктура | Docker Compose (локально и prod), Nginx, PgBouncer, скрипты бэкапа и деплоя | [`infra/`](infra) |
+| Справочники заказчика | Excel/CSV → JSON для seed (`tools/convert_dictionaries.py`) | [`data/source/`](data/source), [`backend/prisma/seed-data/`](backend/prisma/seed-data) |
 
-![stack](https://img.shields.io/badge/Node.js-%E2%89%A518-3c873a) ![db](https://img.shields.io/badge/DB-SQLite-003b57) ![license](https://img.shields.io/badge/license-MIT-blue)
+## Документация
 
----
+- [Пошаговая инструкция для тестирования](docs/TESTING_GUIDE.md) — запуск на локальном ПК, установка APK на телефон, вход пользователя и администратора (2FA).
+- [Перенос на облачный сервер](docs/SERVER_DEPLOYMENT.md) — подготовка сервера, установка, секреты, TLS, бэкапы, мониторинг, обновления.
+- [Публикация в RuStore](docs/RUSTORE_PUBLISHING.md) — ключ подписи, сборка AAB/APK, карточка приложения, push.
+- [Состав MVP и дорожная карта](docs/SCOPE.md) — что реализовано и что запланировано.
 
-## ✨ Возможности
-
-| Раздел | Что реализовано |
-|--------|-----------------|
-| **Аккаунт** | Регистрация по email/паролю, вход (JWT), онбординг-опросник (опыт, цель) |
-| **Питомцы** | Неограниченное число собак, карточка (кличка, порода, дата рождения, пол, стерилизация, вес, аватар), **автоопределение статуса** (щенок / взрослая / пожилая), переключатель профилей (табы, как в Netflix) |
-| **Здоровье** | Трекер веса с графиком и **сравнением с нормой породы**, автоматический **календарь прививок**, аптечка (лекарства и обработки), особенности и болезни породы |
-| **Дрессировка** | План обучения, **зависящий от возраста** (щенок / взрослый), чек-лист команд со статусами (не начато → в процессе → освоено), учёт минут тренировок |
-| **Питание** | **Калькулятор калорий** (формула RER = 70 × вес⁰·⁷⁵ + коэффициенты возраста/стерилизации), расчёт разовой порции в граммах, график кормлений, персональный **стоп-лист** опасных продуктов |
-| **Ветеринар** | Интерактивный **справочник симптомов** с оценкой срочности, кнопка **SOS** с круглосуточными клиниками, ветеринарный паспорт (документы) |
-| **Отчётность** | Дашборд по каждой собаке (динамика веса, освоение команд, расходы, тепловая карта активности), **сводная аналитика** по всем собакам, **AI-инсайты**, экспорт **CSV** и печать/PDF |
-| **Настройки** | Профиль хозяина, единицы (метр./имперская), тема (светлая/тёмная/системная), язык, гранулярные **уведомления** и тихие часы, учёт расходов, архивация/удаление профиля, экспорт данных и **удаление аккаунта (GDPR)** |
-
----
-
-## 🏗️ Технологический стек
-
-- **Backend:** Node.js + [Express](https://expressjs.com/)
-- **База данных:** [SQLite](https://www.sqlite.org/) через [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) (без внешней СУБД — нулевая настройка)
-- **Аутентификация:** JWT ([jsonwebtoken](https://github.com/auth0/node-jsonwebtoken)) + [bcryptjs](https://github.com/dcodeIO/bcrypt.js)
-- **Frontend:** ванильный JavaScript SPA (без сборки), CSS в стиле Material 3
-- **Графики:** [Chart.js](https://www.chartjs.org/) (подключается локально, без CDN)
-
-> Оригинальное ТЗ описывает Android-приложение (Kotlin/Flutter + NestJS/FastAPI +
-> PostgreSQL). Здесь та же предметная логика перенесена в самодостаточное
-> веб-приложение, которое разворачивается одной командой. См.
-> [«Соответствие ТЗ»](#-соответствие-тз).
-
----
-
-## 🚀 Быстрый старт (локально)
-
-Требуется **Node.js ≥ 18**.
+## Быстрый старт (локальный ПК)
 
 ```bash
-git clone https://github.com/hastya/help-with-a-puppy.git
-cd help-with-a-puppy
-npm install
-npm start
+cd infra
+docker compose up -d --build
+# Веб: http://localhost:3000   Админка: http://localhost:3000/admin   API: http://localhost:3001/api/docs   Почта: http://localhost:8025
 ```
 
-Откройте <http://localhost:3000>, зарегистрируйтесь и добавьте первую собаку.
+Тестовые доступы (только для локального стенда):
 
-> Подробная инструкция по развёртыванию (Docker, systemd, Nginx, облако) —
-> в файле **[DEPLOYMENT.md](DEPLOYMENT.md)**.
+| Роль | Логин | Пароль / код |
+|---|---|---|
+| Пользователь (демо, с питомцем) | `demo@helpwithapet.ru` | код `111111` |
+| Суперадминистратор | `admin@helpwithapet.local` | `Admin12345!` + 2FA (QR при первом входе) |
+| Менеджер | `manager@helpwithapet.local` | `Manager12345!` + 2FA |
 
----
+APK для теста: `android/app/build/outputs/apk/rustore/debug/app-rustore-debug.apk` (сборка: `cd android && ./gradlew assembleRustoreDebug`),
+также собирается в GitHub Actions (артефакт `help-with-a-pet-debug-apk`).
 
-## 📱 Android-приложение (автономное, офлайн)
-
-Кроме веб-версии, есть **мобильное приложение для Android**, которое можно
-скачать на телефон и запустить — оно работает **полностью офлайн**, данные
-хранятся на устройстве, сервер не нужен.
-
-- **Скачать APK:** раздел **[Releases](../../releases)** → `help-with-a-puppy.apk`
-  (собирается автоматически через GitHub Actions).
-- **Как установить и как это устроено:** см. **[MOBILE.md](MOBILE.md)**.
-
-Исходники мобильной сборки — в каталоге [`mobile/`](mobile/) (Capacitor + PWA).
-
----
-
-## 🗂️ Структура проекта
-
-```
-help-with-a-puppy/
-├── server/
-│   ├── index.js            # Express-приложение, статика, .env-загрузчик
-│   ├── db.js               # схема SQLite + сид базы пород
-│   ├── auth.js             # регистрация/логин, JWT-middleware
-│   ├── data/breeds.js      # база пород (нормы веса, болезни, стоп-листы)
-│   ├── lib/
-│   │   ├── calc.js         # RER/MER, возраст/статус, нормы веса
-│   │   └── ownership.js    # изоляция данных между аккаунтами
-│   └── routes/             # pets, health, training, nutrition, vet,
-│                           # reports, expenses, activity, settings
-├── public/
-│   ├── index.html
-│   ├── css/styles.css      # тема Material 3 + тёмный режим
-│   ├── js/                 # api, ui, views, views-sections, app
-│   └── vendor/             # Chart.js (копируется на postinstall)
-├── scripts/copy-vendor.js
-├── Dockerfile · docker-compose.yml
-├── .env.example
-└── DEPLOYMENT.md
-```
-
----
-
-## 🔌 REST API (кратко)
-
-Все эндпоинты, кроме `/api/auth/*`, требуют заголовок `Authorization: Bearer <token>`.
-
-| Метод | Путь | Назначение |
-|-------|------|-----------|
-| POST | `/api/auth/register` · `/login` | Регистрация / вход |
-| GET | `/api/breeds` | Справочник пород |
-| GET/POST | `/api/pets` | Список / создание собак |
-| PUT/DELETE | `/api/pets/:id` | Редактирование / удаление |
-| GET/POST | `/api/pets/:id/health/weights` | Трекер веса |
-| GET/POST | `/api/pets/:id/health/vaccinations` | Прививки |
-| GET/POST | `/api/pets/:id/health/medications` | Лекарства и обработки |
-| GET/PUT | `/api/pets/:id/training` | План дрессировки |
-| GET | `/api/pets/:id/nutrition/calories` | Калькулятор рациона |
-| GET | `/api/pets/:id/nutrition/stoplist` | Стоп-лист продуктов |
-| GET/POST | `/api/vet/symptoms` · `/symptoms/assess` | Справочник симптомов |
-| GET | `/api/reports/pets/:id/dashboard` | Дашборд по собаке |
-| GET | `/api/reports/summary` | Сводная аналитика |
-| GET | `/api/settings/export` | Экспорт всех данных (GDPR) |
-
----
-
-## 🧪 Проверка
-
-```bash
-npm start                     # запустить сервер
-curl http://localhost:3000/api/health   # → {"status":"ok",...}
-```
-
-Приложение проверено сквозным браузерным сценарием (регистрация → добавление
-питомца → здоровье/дрессировка/питание/ветеринар → отчётность с графиками →
-настройки) без ошибок в консоли.
-
----
-
-## 📋 Соответствие ТЗ
-
-Реализованы ключевые функциональные блоки ТЗ «Help with a puppy»: управление
-несколькими питомцами с индивидуальными породой/возрастом, персонализированные
-разделы (здоровье, дрессировка, питание, ветеринар), раздел «Отчётность» с
-интерактивными графиками и AI-инсайтами, и раздел «Настройки» с гранулярными
-уведомлениями и GDPR-удалением. Мобильные интеграции (FCM push, Google Fit,
-Bluetooth-весы, платежи Google Play) вынесены за рамки веб-версии.
-
-## 📄 Лицензия
-
-[MIT](LICENSE) © 2026 hastya
+Старый прототип (Express + SQLite + Capacitor) перенесён в [`legacy/`](legacy) для справки.

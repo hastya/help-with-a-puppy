@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Help with a pet</string>
+    <string name="med_disclaimer">Сервис не оказывает ветеринарные услуги и не заменяет очный осмотр. При угрозе жизни питомца — немедленно в клинику.</string>
+</resources>

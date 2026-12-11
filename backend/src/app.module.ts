@@ -1,0 +1,61 @@
+import { BullModule } from '@nestjs/bullmq';
+import { Controller, Get, Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtModule } from '@nestjs/jwt';
+import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AuditModule } from './common/audit.service';
+import { jwtModuleOptions } from './common/auth';
+import { CryptoModule } from './common/crypto.service';
+import { env } from './config/env';
+import { AdminAuthController } from './modules/admin/admin-auth.controller';
+import { AdminDictionariesController } from './modules/admin/admin-dictionaries.controller';
+import { AdminMiscController } from './modules/admin/admin-misc.controller';
+import { AdminUsersController } from './modules/admin/admin-users.controller';
+import { AuthController } from './modules/auth/auth.controller';
+import { AuthService } from './modules/auth/auth.service';
+import { CatalogController } from './modules/catalog/catalog.controller';
+import { JobsService } from './modules/jobs/jobs.service';
+import { MailModule } from './modules/mail/mail.service';
+import { MeController } from './modules/me/me.controller';
+import { PetsController } from './modules/pets/pets.controller';
+import { PetsService } from './modules/pets/pets.service';
+import { ReportsService } from './modules/pets/reports.service';
+import { PushModule } from './modules/push/push.module';
+import { StorageModule } from './modules/storage/storage.service';
+import { PrismaModule, PrismaService } from './prisma/prisma.service';
+
+/** Проверка живости для балансировщика / docker healthcheck / мониторинга: GET /api/v1/health */
+@Controller('health')
+class HealthController {
+  constructor(private prisma: PrismaService) {}
+  @Get()
+  async health() {
+    await this.prisma.$queryRaw`SELECT 1`;
+    return { status: 'ok', env: env.appEnv, time: new Date().toISOString(), version: process.env.APP_VERSION ?? 'dev' };
+  }
+}
+
+const redis = new URL(env.redisUrl);
+
+/**
+ * Корневой модуль API. Структура по доменам (ТЗ §1: core, data, domain, feature:*):
+ *  common/   — авторизация, шифрование, аудит, ошибки
+ *  domain/   — чистые расчёты (без инфраструктуры)
+ *  modules/  — фичи: auth, me, pets, catalog, push, admin, jobs
+ */
+@Module({
+  imports: [
+    PrismaModule, CryptoModule, AuditModule, MailModule, StorageModule,
+    JwtModule.register({ global: true, ...jwtModuleOptions() }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+    ScheduleModule.forRoot(),
+    BullModule.forRoot({
+      connection: { host: redis.hostname, port: Number(redis.port || 6379), password: redis.password || undefined, username: redis.username || undefined, tls: redis.protocol === 'rediss:' ? {} : undefined, maxRetriesPerRequest: null },
+    }),
+    PushModule,
+  ],
+  controllers: [HealthController, AuthController, MeController, PetsController, CatalogController, AdminAuthController, AdminUsersController, AdminDictionariesController, AdminMiscController],
+  providers: [AuthService, PetsService, ReportsService, JobsService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+})
+export class AppModule {}

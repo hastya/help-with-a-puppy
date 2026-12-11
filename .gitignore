@@ -1,7 +1,21 @@
 node_modules/
-data/*.db
-data/*.db-*
 *.log
 .env
 .DS_Store
-public/vendor/chart.umd.js
+# backend
+backend/dist/
+backend/uploads/
+# web
+web/.next/
+web/tsconfig.tsbuildinfo
+# android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+android/keystore/*.jks
+# legacy-прототип
+legacy/data/*.db
+legacy/data/*.db-*
+legacy/public/vendor/chart.umd.js

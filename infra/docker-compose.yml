@@ -1,0 +1,82 @@
+# =====================================================================
+#  Help with a pet — ЛОКАЛЬНЫЙ стенд (ПК разработчика) одной командой:
+#     cd infra && docker compose up -d --build
+#  Сервисы:
+#     web      http://localhost:3000        веб-кабинет, админка: http://localhost:3000/admin
+#     api      http://localhost:3001/api/v1 Swagger: http://localhost:3001/api/docs
+#     mailpit  http://localhost:8025        письма с кодами входа (SMTP-заглушка)
+#     postgres localhost:5432  redis localhost:6379
+#  Телефон в той же Wi‑Fi сети подключается к http://<IP_ПК>:3001
+#  Секреты здесь только для разработки! Для сервера см. infra/prod и docs/SERVER_DEPLOYMENT.md
+# =====================================================================
+name: hwp
+
+x-api-env: &api-env
+  APP_ENV: development
+  PORT: "3001"
+  PUBLIC_API_URL: http://localhost:3001
+  WEB_URL: http://localhost:3000
+  CORS_ORIGINS: http://localhost:3000
+  DATABASE_URL: postgresql://hwp:hwp_dev_password@postgres:5432/hwp?schema=public
+  DIRECT_DATABASE_URL: postgresql://hwp:hwp_dev_password@postgres:5432/hwp?schema=public
+  REDIS_URL: redis://redis:6379
+  JWT_SECRET: dev-only-jwt-secret-change-me
+  PII_ENC_KEY: ZGV2LW9ubHktcGlpLWtleS0zMi1ieXRlcy1sb25nISE=
+  HMAC_PEPPER: dev-only-pepper-change-me
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  MAIL_FROM: "Help with a pet <no-reply@helpwithapet.ru>"
+  REVIEW_ACCOUNT_EMAIL: demo@helpwithapet.ru
+  REVIEW_ACCOUNT_OTP: "111111"
+  STORAGE_DRIVER: local
+  UPLOAD_DIR: /app/uploads
+  SEED_ADMIN_EMAIL: admin@helpwithapet.local
+  SEED_ADMIN_PASSWORD: Admin12345!
+  ADMIN_TOTP_REQUIRED: "true"
+  WORKER_IN_PROCESS: "true"
+  CRON_ENABLED: "true"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: hwp, POSTGRES_PASSWORD: hwp_dev_password, POSTGRES_DB: hwp }
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U hwp"], interval: 5s, retries: 20 }
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025", "1025:1025"]
+
+  # Одноразовый контейнер: миграции схемы + заполнение справочников (идемпотентно)
+  migrate:
+    build: ../backend
+    environment: *api-env
+    command: sh -c "npx prisma migrate deploy && node dist/prisma/seed.js"
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+
+  api:
+    build: ../backend
+    environment: *api-env
+    ports: ["3001:3001"]
+    volumes: [uploads:/app/uploads]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    build: { context: ../web, args: { API_INTERNAL_URL: http://api:3001 } }
+    ports: ["3000:3000"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:
