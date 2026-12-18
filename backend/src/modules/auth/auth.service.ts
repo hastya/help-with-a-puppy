@@ -23,6 +23,9 @@ export interface DeviceInfo {
 /**
  * Авторизация пользователей (ТЗ §2.1): Email + OTP, сессии с ротацией refresh, recovery-коды.
  *
+ * v0.2.0 (этап 4.1): requestOtp теперь возвращает isNewUser (есть ли уже аккаунт с этим e-mail) — клиент показывает согласия
+ * только новым пользователям. Блокировка и статусы аккаунта здесь не раскрываются.
+ *
  * ДЛЯ РАЗРАБОТЧИКА — подключение Яндекс ID / VK ID / Google (волна MVP по ТЗ):
  *   добавить OAuthController: /auth/oauth/:provider/start (state+nonce+PKCE S256 → oauth_attempts)
  *   и /auth/oauth/:provider/callback (обмен кода ТОЛЬКО на бэкенде, валидация id_token по JWKS).
@@ -58,7 +61,9 @@ export class AuthService {
         `Ваш код для входа в Help with a pet: ${code}\nКод действует 5 минут. Если вы не запрашивали код — просто проигнорируйте письмо.`,
         `<div style="font-family:sans-serif"><h2>Help with a pet</h2><p>Ваш код для входа:</p><p style="font-size:32px;letter-spacing:6px;font-weight:bold">${code}</p><p>Код действует 5 минут.</p></div>`);
     }
-    return { ttlSec: OTP_TTL_SEC, resendSec: RESEND_SEC };
+    // v0.2.0: признак «новый пользователь» для клиента (показ согласий только при регистрации)
+    const existing = await this.prisma.user.findUnique({ where: { emailHash: targetHash }, select: { id: true } });
+    return { ttlSec: OTP_TTL_SEC, resendSec: RESEND_SEC, isNewUser: !existing };
   }
 
   /** Шаг 2: проверка кода → создание/поиск аккаунта → выдача токенов. 5 попыток на код. */
