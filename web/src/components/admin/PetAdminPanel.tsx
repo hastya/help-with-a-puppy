@@ -30,6 +30,9 @@ const SCOPES: [string, string][] = [
  *  - сброс данных: POST /admin/pets/:id/reset { scope, confirm: true, reason };
  *  - удаление: DELETE /admin/pets/:id { confirm: 'DELETE', reason } — необратимо, только роль manager.
  * Длительность видео сервер не проверяет. Ссылки на файлы подписаны и ограничены по времени (фото 10 мин, видео 1 ч) — при просрочке обновите страницу.
+ *
+ * [v0.2.0, правка текста] ИЗМЕНЕНО: в диалоге удаления питомца убрана фраза «файлы пока не очищаются»: файлы (аватар, галерея,
+ * файлы занятий) удаляет ночная задача storage-sweeper в 03:30, примерно через сутки после удаления записи.
  */
 export function PetAdminPanel({ id, name, avatarUrl, owner, onChanged }: {
   id: string; name: string; avatarUrl?: string | null; owner: { id: string; displayName?: string | null; emailMasked?: string | null } | null; onChanged: () => void;
@@ -192,7 +195,7 @@ export function PetAdminPanel({ id, name, avatarUrl, owner, onChanged }: {
       <Dialog open={!!del} onClose={() => setDel(null)} fullWidth maxWidth="sm">
         <DialogTitle>Удаление питомца</DialogTitle>
         <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
-          <Alert severity="error">Питомец будет удалён из базы вместе со всей историей: вес, прививки, лекарства, питание, галерея. Файлы в хранилище пока не очищаются. Действие необратимо.</Alert>
+          <Alert severity="error">Питомец будет удалён из базы вместе со всей историей: вес, прививки, лекарства, питание, галерея. Файлы питомца (аватар, галерея, файлы занятий) удалит ночная очистка в 03:30 — примерно через сутки после удаления записи; до этого файлы остаются в хранилище. Действие необратимо.</Alert>
           <TextField label="Причина (обязательно)" multiline minRows={2} value={del?.reason ?? ''} onChange={(e) => setDel({ ...del!, reason: e.target.value })} />
           <TextField label="Для подтверждения введите DELETE" value={del?.confirm ?? ''} onChange={(e) => setDel({ ...del!, confirm: e.target.value })} />
         </Stack></DialogContent>

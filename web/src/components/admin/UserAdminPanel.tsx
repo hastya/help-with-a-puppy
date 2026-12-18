@@ -21,6 +21,9 @@ const errText = (e: unknown) => (e as ApiError)?.message ?? 'Ошибка';
  *  - удаление: DELETE /admin/users/:id { confirm: 'DELETE', withPets, reason } — необратимо, только роль manager.
  * Список мессенджеров берётся из справочника «Значения списков» (группа messenger); если его не удалось найти, поле остаётся текстовым
  * (сервер всё равно проверит значение). Права проверяет сервер, его сообщения показываются в верхней части вкладки.
+ *
+ * [v0.2.0, правка текста] ИЗМЕНЕНО: в диалоге удаления пользователя убрана фраза «файлы пока не очищаются»: файлы (аватары, галерея,
+ * файлы занятий) удаляет ночная задача storage-sweeper в 03:30, примерно через сутки после удаления записи.
  */
 export function UserAdminPanel({ id, displayName, status, blockedReason, avatarUrl, petsCount, onChanged }: {
   id: string; displayName?: string | null; status: string; blockedReason?: string | null; avatarUrl?: string | null; petsCount: number; onChanged: () => void;
@@ -165,7 +168,7 @@ export function UserAdminPanel({ id, displayName, status, blockedReason, avatarU
       <Dialog open={!!del} onClose={() => setDel(null)} fullWidth maxWidth="sm">
         <DialogTitle>Удаление пользователя</DialogTitle>
         <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
-          <Alert severity="error">Действие необратимо. Питомцев у пользователя: {petsCount}. Файлы в хранилище при удалении пока не очищаются.</Alert>
+          <Alert severity="error">Действие необратимо. Питомцев у пользователя: {petsCount}. Файлы пользователя и удалённых питомцев (аватары, галерея, файлы занятий) удалит ночная очистка в 03:30 — примерно через сутки после удаления записи. До этого файлы остаются в хранилище.</Alert>
           <FormControlLabel control={<Checkbox checked={!!del?.withPets} onChange={(e) => setDel({ ...del!, withPets: e.target.checked })} />} label="Удалить питомцев вместе с пользователем (иначе они останутся без владельца)" />
           <TextField label="Причина (обязательно)" multiline minRows={2} value={del?.reason ?? ''} onChange={(e) => setDel({ ...del!, reason: e.target.value })} />
           <TextField label="Для подтверждения введите DELETE" value={del?.confirm ?? ''} onChange={(e) => setDel({ ...del!, confirm: e.target.value })} />
