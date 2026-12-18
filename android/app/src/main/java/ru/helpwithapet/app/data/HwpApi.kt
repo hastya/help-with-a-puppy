@@ -13,6 +13,7 @@ import retrofit2.http.Query
  * Контракт REST API (backend NestJS, префикс /api/v1, Swagger: <сервер>/api/docs).
  * При изменении API на сервере синхронизируйте этот интерфейс и Models.kt.
  * v0.2.0 (этап 4.1): добавлены trust / trustedLogin / untrust («доверенное устройство», backend: auth-trust.controller.ts).
+ * v0.2.0 (этап 4.2): добавлены legalCurrent / consentsRequired / acceptConsents (версионные соглашения, backend: legal.controller.ts; DTO — LegalModels.kt).
  */
 interface HwpApi {
     // --- auth (без токена)
@@ -25,6 +26,11 @@ interface HwpApi {
     // --- доверенное устройство (с токеном): пометить устройство / отозвать доверие
     @POST("auth/trust") suspend fun trust(@Body b: TrustReq): TrustResp
     @DELETE("me/trusted-devices/{id}") suspend fun untrust(@Path("id") id: String): JsonObject
+
+    // --- версионные соглашения: актуальные версии (без токена) / что нужно подтвердить снова / подтвердить (с токеном)
+    @GET("legal/current") suspend fun legalCurrent(): LegalList
+    @GET("me/consents/required") suspend fun consentsRequired(): LegalList
+    @POST("me/consents/accept") suspend fun acceptConsents(@Body b: LegalAcceptReq): LegalList
 
     // --- публичные справочники
     @GET("catalog/app-config") suspend fun appConfig(@Query("flavor") flavor: String): AppConfig
