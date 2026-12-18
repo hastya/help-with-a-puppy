@@ -9,7 +9,8 @@ import { ReactNode } from 'react';
  * новые возможности вынесены в отдельные страницы внутри этого маршрута, а этот layout добавляет им навигацию:
  *  - training-sessions — журнал занятий: файлы (фото/видео) и отмена занятия;
  *  - training-plan — свои навыки и план питомца;
- *  - nutrition-plan — ручной план питания и журнал кормлений.
+ *  - nutrition-plan — ручной план питания и журнал кормлений;
+ *  - gallery — галерея питомца (этап 3.4b-2).
  * Когда будет удобно править page.tsx, эти страницы можно перенести вкладками «Питание» и «Дрессировка».
  */
 export default function PetLayout({ children }: { children: ReactNode }) {
@@ -18,6 +19,7 @@ export default function PetLayout({ children }: { children: ReactNode }) {
   const base = `/pets/${id}`;
   const items: [string, string][] = [
     [base, 'Карточка питомца'],
+    [`${base}/gallery`, 'Галерея'],
     [`${base}/training-sessions`, 'Журнал занятий'],
     [`${base}/training-plan`, 'Навыки и план'],
     [`${base}/nutrition-plan`, 'План питания и кормления'],
