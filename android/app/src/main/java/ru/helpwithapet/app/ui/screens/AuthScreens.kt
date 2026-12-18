@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import ru.helpwithapet.app.BuildConfig
 import ru.helpwithapet.app.HwpApp
 import ru.helpwithapet.app.R
@@ -79,9 +81,14 @@ fun ServerScreen(onBack: () -> Unit) {
     }
 }
 
-/** M-02 Ввод e-mail + обязательные согласия (ТЗ §5.4) */
+/**
+ * M-02 Ввод e-mail.
+ * v0.2.0 (этап 4.1): если на этом устройстве уже есть токен «доверенного устройства» для этого e-mail, вход выполняется без кода
+ * (POST /auth/trusted/login). Если доверие истекло или отозвано (401) — токен стирается и идёт обычный вход по коду.
+ * Ответ /auth/otp/request содержит isNewUser — по нему OtpScreen решает, показывать ли согласия.
+ */
 @Composable
-fun EmailScreen(onBack: () -> Unit, onSent: (String) -> Unit, onRecovery: () -> Unit, onServer: () -> Unit) {
+fun EmailScreen(onBack: () -> Unit, onSent: (String) -> Unit, onLoggedIn: (needOnboarding: Boolean) -> Unit, onRecovery: () -> Unit, onServer: () -> Unit) {
     val app = HwpApp.instance
     val ctx = LocalContext.current
     var email by remember { mutableStateOf("") }
@@ -96,10 +103,28 @@ fun EmailScreen(onBack: () -> Unit, onSent: (String) -> Unit, onRecovery: () -> 
             Button(enabled = !busy && email.contains("@") && email.contains("."), onClick = {
                 busy = true; err = null
                 scope.launch {
-                    try { app.api.otpRequest(OtpRequest(email, app.prefs.installId)); ConsentHolder.reset(); onSent(email) } catch (e: Exception) { err = e.userMessage() }
+                    try {
+                        val trusted = app.prefs.trustToken
+                        if (trusted != null && app.prefs.trustEmail.equals(email, ignoreCase = true)) {
+                            try {
+                                val t = app.api.trustedLogin(TrustedLoginReq(email, trusted, app.deviceInfo()))
+                                app.prefs.accessToken = t.accessToken; app.prefs.refreshToken = t.refreshToken
+                                t.trustToken?.let { app.prefs.saveTrust(email, it) }
+                                PollWorker.schedule(ctx); PushRegistrar.register(ctx)
+                                busy = false
+                                onLoggedIn(!t.onboardingCompleted)
+                                return@launch
+                            } catch (e: retrofit2.HttpException) {
+                                if (e.code() == 401) app.prefs.clearTrust()   // истекло/отозвано → обычный вход по коду
+                            } catch (_: java.io.IOException) { }
+                        }
+                        val r = app.api.otpRequest(OtpRequest(email, app.prefs.installId))
+                        ConsentHolder.reset(); ConsentHolder.isNew = r.isNewUser
+                        onSent(email)
+                    } catch (e: Exception) { err = e.userMessage() }
                     busy = false
                 }
-            }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(if (busy) "Отправляем…" else "Получить код") }
+            }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(if (busy) "Входим…" else "Продолжить") }
             Text("Вход через Яндекс ID, VK ID и Google появится в следующих версиях.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = onRecovery) { Text("Нет доступа к почте? Войти по коду восстановления") }
             TextButton(onClick = onServer) { Text("Настроить адрес сервера") }
@@ -108,18 +133,27 @@ fun EmailScreen(onBack: () -> Unit, onSent: (String) -> Unit, onRecovery: () -> 
     }
 }
 
-/** Согласия, выбранные пользователем на экране OTP (отправляются вместе с кодом при регистрации) */
+/**
+ * Состояние входа между экранами e-mail и кода.
+ * v0.2.0: isNew — признак «новый пользователь» из ответа /auth/otp/request (по умолчанию true: безопаснее показать согласия).
+ */
 object ConsentHolder {
     var terms = false; var privacy = false; var marketing = false; var analytics = false
-    fun reset() { terms = false; privacy = false; marketing = false; analytics = false }
+    var isNew = true
+    fun reset() { terms = false; privacy = false; marketing = false; analytics = false; isNew = true }
     fun list() = buildList { if (terms) add("terms"); if (privacy) add("privacy"); if (marketing) add("marketing"); if (analytics) add("analytics") }
 }
 
-/** M-03 Ввод кода из письма (6 цифр, 5 минут, 5 попыток) */
+/**
+ * M-03 Ввод кода из письма (6 цифр, 5 минут, 5 попыток).
+ * v0.2.0 (этап 4.1): новому пользователю показываются 4 согласия (2 обязательных), существующему — только подсказка
+ * (изменить e-mail / написать в поддержку, если сервер отдаёт flags.supportEmail). После входа устройство помечается доверенным.
+ */
 @Composable
 fun OtpScreen(email: String, onBack: () -> Unit, onDone: (needOnboarding: Boolean) -> Unit) {
     val app = HwpApp.instance
     val ctx = LocalContext.current
+    val isNew = ConsentHolder.isNew
     var code by remember { mutableStateOf("") }
     var err by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -127,6 +161,9 @@ fun OtpScreen(email: String, onBack: () -> Unit, onDone: (needOnboarding: Boolea
     var terms by remember { mutableStateOf(false) }
     var privacy by remember { mutableStateOf(false) }
     var marketing by remember { mutableStateOf(false) }
+    var analytics by remember { mutableStateOf(false) }
+    val cfg = rememberLoad { app.api.appConfig(BuildConfig.STORE) }
+    val supportEmail = cfg.data?.flags?.get("supportEmail")?.jsonPrimitive?.contentOrNull
     val scope = rememberCoroutineScope()
     LaunchedEffect(resendIn) { if (resendIn > 0) { delay(1000); resendIn-- } }
     Scaffold(topBar = { TopBar("Код из письма", onBack) }) { p ->
@@ -135,19 +172,31 @@ fun OtpScreen(email: String, onBack: () -> Unit, onDone: (needOnboarding: Boolea
             OutlinedTextField(code, { if (it.length <= 6 && it.all(Char::isDigit)) code = it }, label = { Text("Код") }, singleLine = true,
                 textStyle = LocalTextStyle.current.copy(fontSize = 24.sp, letterSpacing = 8.sp, fontFamily = FontFamily.Monospace),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
-            Text("Для нового аккаунта необходимо согласие:", style = MaterialTheme.typography.labelLarge)
-            CheckRow(terms, { terms = it }, "Принимаю пользовательское соглашение (оферту) *")
-            CheckRow(privacy, { privacy = it }, "Согласен(на) на обработку персональных данных по 152-ФЗ *")
-            CheckRow(marketing, { marketing = it }, "Получать советы и новости (необязательно)")
-            Text("* обязательно при первой регистрации", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (isNew) {
+                Text("Для нового аккаунта необходимо согласие:", style = MaterialTheme.typography.labelLarge)
+                CheckRow(terms, { terms = it }, "Принимаю пользовательское соглашение (оферту) *")
+                CheckRow(privacy, { privacy = it }, "Даю согласие на обработку персональных данных по политике конфиденциальности *")
+                CheckRow(marketing, { marketing = it }, "Хочу получать новости и полезные советы (push)")
+                CheckRow(analytics, { analytics = it }, "Разрешаю сбор анонимной статистики использования")
+                Text("* обязательно при первой регистрации", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text("Этот e-mail уже зарегистрирован — введите код из письма. Если нет доступа к почте, измените e-mail или обратитесь в поддержку.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onBack) { Text("Изменить e-mail") }
+                    if (supportEmail != null) OutlinedButton(onClick = {
+                        ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$supportEmail")).putExtra(Intent.EXTRA_SUBJECT, "Help with a pet: вход в аккаунт"))
+                    }) { Text("Написать в поддержку") }
+                }
+            }
             err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(enabled = !busy && code.length == 6, modifier = Modifier.fillMaxWidth().height(50.dp), onClick = {
+            Button(enabled = !busy && code.length == 6 && (!isNew || (terms && privacy)), modifier = Modifier.fillMaxWidth().height(50.dp), onClick = {
                 busy = true; err = null
                 scope.launch {
                     try {
-                        val consents = buildList { if (terms) add("terms"); if (privacy) add("privacy"); if (marketing) add("marketing") }
+                        val consents = if (isNew) buildList { if (terms) add("terms"); if (privacy) add("privacy"); if (marketing) add("marketing"); if (analytics) add("analytics") } else emptyList()
                         val t = app.api.otpVerify(OtpVerify(email, code, consents, app.deviceInfo()))
                         app.prefs.accessToken = t.accessToken; app.prefs.refreshToken = t.refreshToken
+                        runCatching { app.api.trust(TrustReq(app.prefs.installId)) }.onSuccess { app.prefs.saveTrust(email, it.trustToken) }
                         PollWorker.schedule(ctx); PushRegistrar.register(ctx)
                         onDone(!t.onboardingCompleted)
                     } catch (e: Exception) { err = e.userMessage() }
