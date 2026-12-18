@@ -98,6 +98,7 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
  * в SupportScreens.kt (список, архив, история, правка).
  * v0.2.0 (этап 4.6): добавлена карточка «Безопасность» с кнопкой «Доверенные устройства» (TrustedDevicesScreen в ExpensesScreens.kt,
  * открывается внутри настроек, «Назад» возвращает к настройкам).
+ * v0.2.0 (этап 4.7): в карточке «Профиль» добавлено фото пользователя (EditableAvatar в AvatarViews.kt): нажатие — «Выбрать фото / Удалить».
  */
 @Composable
 fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
@@ -118,7 +119,17 @@ fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
     if (sub == "devices") { TrustedDevicesScreen { sub = null }; return }
     Scaffold(topBar = { TopBar("Настройки") }) { p ->
         Column(Modifier.padding(p).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            me.data?.let { m -> SectionCard("Профиль") { KV("Имя", m.displayName ?: m.firstName); KV("E-mail", m.email); Text("Изменить ФИО и регион можно в веб-кабинете", style = MaterialTheme.typography.bodySmall) } }
+            me.data?.let { m ->
+                SectionCard("Профиль") {
+                    EditableAvatar(
+                        m.displayName ?: m.firstName ?: "?", 64, canEdit = true,
+                        load = { app.api.meAvatar().avatarUrl },
+                        upload = { app.api.setMyAvatar(it).avatarUrl },
+                        remove = { app.api.deleteMyAvatar() },
+                    )
+                    KV("Имя", m.displayName ?: m.firstName); KV("E-mail", m.email); Text("Изменить ФИО и регион можно в веб-кабинете", style = MaterialTheme.typography.bodySmall)
+                }
+            }
             ContactsCard()
             SectionCard("Оформление") {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
