@@ -8,6 +8,7 @@ import * as calc from '../../domain/pet-calc';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PetsService } from '../pets/pets.service';
 import { PushService } from '../push/push.service';
+import { SignedUrlService } from '../storage/signed-url.service'; // v0.2.0 ДОБАВЛЕНО (3.2a)
 
 const UUID = new ParseUUIDPipe();
 
@@ -18,12 +19,14 @@ const UUID = new ParseUUIDPipe();
  *  - Менеджер может корректировать данные профиля и питомца, план и рекомендации по дрессировке.
  *  - «Моя клиника» пользователя в админке НЕ показывается (ТЗ §2.6.6).
  *
- * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 2.3):
- *  - ДОБАВЛЕНО: декоратор @Perm(...) у каждого метода, чтобы роли, созданные в админке, могли работать с ними
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этапы 2.3 и 3.2a):
+ *  - ДОБАВЛЕНО (2.3): декоратор @Perm(...) у каждого метода, чтобы роли, созданные в админке, могли работать с ними
  *    (guard пропускает, если выполнена роль ИЛИ право). Права: users.read / users.edit / users.pii, pets.read / pets.edit, training.edit.
  *    Старые @Roles оставлены без изменений — системные роли работают как раньше.
- *  - ИЗМЕНЕНО: addRec() — push-уведомление владельцу отправляется только если владелец есть
+ *  - ИЗМЕНЕНО (2.3): addRec() — push-уведомление владельцу отправляется только если владелец есть
  *    (Pet.ownerUserId теперь необязателен; раньше значение передавалось без проверки, это нарушало типы).
+ *  - ИЗМЕНЕНО (3.2a): GET users/:id дополнительно отдаёт avatarUrl (подписанная ссылка, стабильная в течение часа), blockedAt и blockedReason —
+ *    они нужны вкладке «Управление» в карточке пользователя. Добавлена зависимость SignedUrlService.
  *  - Остальная логика без изменений. Новые возможности админа — в admin-users-v020.controller.ts.
  */
 @ApiTags('admin-users')
@@ -31,7 +34,7 @@ const UUID = new ParseUUIDPipe();
 @UseGuards(AdminAuthGuard)
 @Controller('admin')
 export class AdminUsersController {
-  constructor(private prisma: PrismaService, private crypto: CryptoService, private audit: AuditService, private pets: PetsService, private push: PushService) {}
+  constructor(private prisma: PrismaService, private crypto: CryptoService, private audit: AuditService, private pets: PetsService, private push: PushService, private urls: SignedUrlService) {}
 
   @Get('users')
   @Roles('manager', 'support', 'analyst')
@@ -82,6 +85,7 @@ export class AdminUsersController {
     ]);
     return {
       id: u.id, emailMasked: u.emailMasked, displayName: u.displayName, hasFullName: !!u.lastNameEnc, birthYear: u.birthYear, sex: u.sex, regionCode: u.regionCode,
+      avatarUrl: this.urls.signStable(u.avatarUrl), blockedAt: u.blockedAt, blockedReason: u.blockedReason, // v0.2.0 ДОБАВЛЕНО (3.2a)
       experienceLevel: u.experienceLevel, goals: u.goals, status: u.status, locale: u.locale, timezone: u.timezone, adminNote: u.adminNote,
       createdAt: u.createdAt, lastActiveAt: u.lastActiveAt, onboardingCompletedAt: u.onboardingCompletedAt, deletionScheduledAt: u.deletionScheduledAt,
       storageUsedBytes: Number(u.storageUsedBytes), settings: u.settings,

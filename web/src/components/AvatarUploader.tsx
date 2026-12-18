@@ -11,6 +11,9 @@ import { api, ApiError, Realm, uploadFile, validateAvatar } from '@/lib/api';
  * POST uploadPath — multipart, поле «file»; DELETE uploadPath — удаление. Ответ сервера { avatarUrl } — подписанная ссылка, живёт около часа.
  * Для сотрудников админки передайте realm="admin" и путь соответствующего админского маршрута. onChange вызывается после успеха с новой ссылкой или null.
  * Права (caretaker не меняет аватар питомца и т. п.) проверяет сервер; его сообщение показывается под кнопками.
+ *
+ * [3.2a] ИЗМЕНЕНО: админские маршруты возвращают { avatarUrl: <ключ файла>, url: <подписанная ссылка> }, пользовательские — только avatarUrl (уже подписанную).
+ * Поэтому для показа берётся url, а если его нет — avatarUrl.
  */
 export function AvatarUploader({ name, src, uploadPath, size = 96, realm, disabled, onChange }: {
   name: string; src?: string | null; uploadPath: string; size?: number; realm?: Realm; disabled?: boolean; onChange?: (url: string | null) => void;
@@ -27,8 +30,9 @@ export function AvatarUploader({ name, src, uploadPath, size = 96, realm, disabl
     if (bad) { setError(bad); return; }
     setBusy(true); setError(null);
     try {
-      const r = await uploadFile<{ avatarUrl: string }>(uploadPath, file, { realm });
-      setUrl(r.avatarUrl); onChange?.(r.avatarUrl);
+      const r = await uploadFile<{ avatarUrl: string; url?: string }>(uploadPath, file, { realm });
+      const next = r.url ?? r.avatarUrl;
+      setUrl(next); onChange?.(next);
     } catch (e) {
       setError((e as ApiError).message ?? 'Не удалось загрузить фото');
     } finally { setBusy(false); }
