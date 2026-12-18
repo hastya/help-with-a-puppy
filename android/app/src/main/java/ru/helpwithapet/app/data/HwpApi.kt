@@ -1,12 +1,16 @@
 package ru.helpwithapet.app.data
 
 import kotlinx.serialization.json.JsonObject
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -19,6 +23,8 @@ import retrofit2.http.Query
  *   и tickets / ticket / createTicket / editTicket / archiveTicket (me-support.controller.ts); DTO — ProfileModels.kt. Старый support() оставлен.
  * v0.2.0 (этап 4.4): добавлены nutritionDicts / nutritionPlan / saveNutritionPlan / deleteNutritionPlan / feedings / cancelFeeding
  *   (nutrition.controller.ts); DTO — NutritionModels.kt. Старые nutrition(), nutritionCalc(), feeding() оставлены.
+ * v0.2.0 (этап 4.5): добавлены sessions / session / cancelSession / addSessionMedia / deleteSessionMedia, customSkills / createCustomSkill /
+ *   updateCustomSkill / deleteCustomSkill, addPlanItem / removePlanItem (training.controller.ts, pets.controller.ts); DTO — TrainingModels.kt.
  */
 interface HwpApi {
     // --- auth (без токена)
@@ -105,5 +111,20 @@ interface HwpApi {
     @GET("pets/{id}/training") suspend fun training(@Path("id") id: String): Training
     @POST("pets/{id}/training/rebuild") suspend fun rebuildTraining(@Path("id") id: String): Training
     @POST("pets/{id}/training/sessions") suspend fun logSession(@Path("id") id: String, @Body b: SessionReq): JsonObject
+
+    // --- дрессировка (этап 4.5): история и отмена занятий, файлы занятий, свои навыки, пункты плана
+    @GET("pets/{id}/training/sessions") suspend fun sessions(@Path("id") id: String): List<SessionDto>
+    @GET("pets/{id}/training/sessions/{sid}") suspend fun session(@Path("id") id: String, @Path("sid") sid: String): SessionDetail
+    @POST("pets/{id}/training/sessions/{sid}/cancel") suspend fun cancelSession(@Path("id") id: String, @Path("sid") sid: String, @Body b: CancelReq): SessionDetail
+    @Multipart @POST("pets/{id}/training/sessions/{sid}/media")
+    suspend fun addSessionMedia(@Path("id") id: String, @Path("sid") sid: String, @Part file: MultipartBody.Part, @Part("durationSec") durationSec: RequestBody?): MediaDto
+    @DELETE("pets/{id}/training/sessions/{sid}/media/{mid}") suspend fun deleteSessionMedia(@Path("id") id: String, @Path("sid") sid: String, @Path("mid") mid: String): JsonObject
+    @GET("training/skills/custom") suspend fun customSkills(): List<CustomSkillDto>
+    @POST("training/skills/custom") suspend fun createCustomSkill(@Body b: CustomSkillReq): CustomSkillDto
+    @PATCH("training/skills/custom/{skillId}") suspend fun updateCustomSkill(@Path("skillId") skillId: String, @Body b: CustomSkillReq): CustomSkillDto
+    @DELETE("training/skills/custom/{skillId}") suspend fun deleteCustomSkill(@Path("skillId") skillId: String): JsonObject
+    @POST("pets/{id}/training/plan/items") suspend fun addPlanItem(@Path("id") id: String, @Body b: AddPlanItemReq): JsonObject
+    @DELETE("pets/{id}/training/plan/items/{itemId}") suspend fun removePlanItem(@Path("id") id: String, @Path("itemId") itemId: String): JsonObject
+
     @GET("pets/{id}/report") suspend fun report(@Path("id") id: String, @Query("period") period: String): Report
 }
