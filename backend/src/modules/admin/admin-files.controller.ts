@@ -13,9 +13,11 @@ const MB = 1024 * 1024;
 const AVATAR_MAX = 10 * MB;
 const PHOTO_MAX = 15 * MB;
 const VIDEO_MAX = 100 * MB;
+const ICON_MAX = 2 * MB;
 const GALLERY_MAX = 200;
 const IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 const VIDEO_MIME = ['video/mp4', 'video/webm', 'video/quicktime'];
+const ICON_KINDS = { web: { field: 'faviconWebUrl', size: 64 }, app: { field: 'faviconAppUrl', size: 512 } } as const;
 
 /** Видео определяем по сигнатуре: MP4/MOV — «ftyp» со смещения 4, WebM — EBML-заголовок 1A 45 DF A3 */
 function sniffVideo(b: Buffer): 'mp4' | 'webm' | null {
@@ -53,6 +55,13 @@ function parseTakenOn(v: unknown, birth: Date): Date | null {
  * В БД хранится ключ файла; клиенту возвращается подписанная ссылка url (см. signed-url.service.ts), её срок ограничен — при истечении запросите список снова.
  * Ограничения текущей версии: длительность видео не проверяется (нет ffprobe) — только размер и формат; файлы принимаются в память (multer memoryStorage),
  * поэтому для крупных видео при нескольких одновременных загрузках нужен запас ОЗУ. Квота хранилища пользователя (User.storageUsedBytes) файлами админа не расходуется.
+ *
+ * [3.3d-1] ДОБАВЛЕНО: иконки организации (роль manager и право org.edit):
+ *  - GET /admin/org/branding — состояние: для web и app — previewUrl (подписанная ссылка на 10 минут) и publicUrl (/api/v1/files/branding/<kind>, без подписи) либо null.
+ *  - POST /admin/org/favicon/:kind (kind = web | app) — JPEG/PNG/WebP ≤2 МБ → PNG без обрезки (web 64×64, app 512×512, прозрачные поля).
+ *    Файл лежит в каталоге branding/ (его не трогает очистка users/ и pets/), ключ пишется в OrgProfile.faviconWebUrl / faviconAppUrl, старый файл удаляется.
+ *  - DELETE /admin/org/favicon/:kind — убрать иконку.
+ *  Подключение фавикона в <head> сайта и иконки в приложение — отдельными шагами (нужен публичный маршрут с данными организации).
  */
 @ApiTags('admin-files')
 @ApiBearerAuth()
@@ -211,5 +220,60 @@ export class AdminFilesController {
     await this.dropOld(cur.fileKey);
     await this.audit.admin(a, 'pet.media_delete', 'pet', id, { mediaId: mid, kind: cur.kind });
     return { ok: true };
+  }
+
+  // ------------------------------------------------------------------ иконки организации (3.3d-1)
+
+  private iconKind(kind: string) {
+    const k = (ICON_KINDS as Record<string, { field: 'faviconWebUrl' | 'faviconAppUrl'; size: number }>)[kind];
+    if (!k) throw new BadRequestException({ code: 'org.favicon_kind', message: 'Тип иконки: web или app' });
+    return k;
+  }
+
+  private brandingView(org: { faviconWebUrl: string | null; faviconAppUrl: string | null } | null) {
+    const one = (kind: 'web' | 'app', key: string | null | undefined) =>
+      key && key.startsWith('branding/') ? { previewUrl: this.urls.sign(key, 600), publicUrl: `/api/v1/files/branding/${kind}` } : null;
+    return { web: one('web', org?.faviconWebUrl), app: one('app', org?.faviconAppUrl) };
+  }
+
+  @Get('org/branding')
+  @Roles('manager')
+  @Perm('org.edit')
+  async branding() {
+    return this.brandingView(await this.prisma.orgProfile.findUnique({ where: { id: 'main' } }));
+  }
+
+  @Post('org/favicon/:kind')
+  @Roles('manager')
+  @Perm('org.edit')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: ICON_MAX } }))
+  async setFavicon(@CurrentAdmin() a: AdminPrincipal, @Param('kind') kind: string, @UploadedFile() file: Express.Multer.File, @ClientIp() ip: string) {
+    const k = this.iconKind(kind);
+    const f = this.requireFile(file);
+    if (!IMAGE_MIME.includes(f.mimetype)) throw new BadRequestException({ code: 'org.favicon_type', message: 'Допустимы JPEG, PNG и WebP до 2 МБ' });
+    const out = await this.images.icon(f.buffer, k.size);
+    const prev = await this.prisma.orgProfile.findUnique({ where: { id: 'main' } });
+    const key = await this.storage.put(`branding/${kind}`, 'icon.png', out.data);
+    const data = { [k.field]: key } as { faviconWebUrl?: string; faviconAppUrl?: string };
+    const org = await this.prisma.orgProfile.upsert({ where: { id: 'main' }, create: { id: 'main', ...data }, update: data });
+    const old = prev?.[k.field];
+    if (old && old.startsWith('branding/')) await this.dropOld(old);
+    await this.audit.admin(a, 'org.favicon_set', 'org', 'main', { kind, sizeBytes: out.data.length }, undefined, ip);
+    return this.brandingView(org);
+  }
+
+  @Delete('org/favicon/:kind')
+  @Roles('manager')
+  @Perm('org.edit')
+  async delFavicon(@CurrentAdmin() a: AdminPrincipal, @Param('kind') kind: string, @ClientIp() ip: string) {
+    const k = this.iconKind(kind);
+    const prev = await this.prisma.orgProfile.findUnique({ where: { id: 'main' } });
+    const data = { [k.field]: null } as { faviconWebUrl?: null; faviconAppUrl?: null };
+    const org = await this.prisma.orgProfile.upsert({ where: { id: 'main' }, create: { id: 'main', ...data }, update: data });
+    const old = prev?.[k.field];
+    if (old && old.startsWith('branding/')) await this.dropOld(old);
+    await this.audit.admin(a, 'org.favicon_delete', 'org', 'main', { kind }, undefined, ip);
+    return this.brandingView(org);
   }
 }

@@ -4,6 +4,7 @@ import DeleteIcon from '@mui/icons-material/DeleteOutline';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
+import { OrgFaviconsPanel } from '@/components/admin/OrgFaviconsPanel';
 import { Confirm, ErrorBox, Loading, PageHeader } from '@/components/ui';
 import { hasPerm } from '@/lib/admin-access';
 import { api, fmtDate } from '@/lib/api';
@@ -29,6 +30,10 @@ const MONTH_DAY = (v: any) => (/^\d{2}-\d{2}$/.test(String(v)) ? `${String(v).sl
  *  - в «Ролях сотрудников» поле «Права» — список с подсказками (включая маски «раздел.*» и dict.<справочник>.edit) с возможностью ввести своё значение.
  *
  * [3.3c-2] ИСПРАВЛЕНО: права сотрудника читаются из поля perms (раньше по ошибке из permissions, из-за чего инструкции с requiredPermission были скрыты у всех, кроме суперадмина).
+ *
+ * [3.3d-1] ДОБАВЛЕНО: в справочнике «Организация и контакты» (org-profile) над таблицей показывается панель загрузки фавикона и иконки приложения
+ *  (components/admin/OrgFaviconsPanel.tsx), а текстовые поля faviconWebUrl / faviconAppUrl скрыты из формы: в них хранится ключ загруженного файла,
+ *  и сохранение формы не должно его затирать.
  */
 export default function Dictionary() {
   const { name } = useParams<{ name: string }>();
@@ -56,6 +61,8 @@ export default function Dictionary() {
   if (meta.isLoading || !def) return <Loading />;
   const idField = def.idField ?? 'id';
   const cols = def.fields.filter((f: any) => f.list);
+  const hidden: string[] = def.name === 'org-profile' ? ['faviconWebUrl', 'faviconAppUrl'] : [];
+  const formFields = def.fields.filter((f: any) => !hidden.includes(f.name));
   const roles: string[] = me.data?.roles ?? [];
   const myPerms: string[] = me.data?.perms ?? [];
   const canSeeGuide = (g: any) => !g.requiredPermission || roles.includes('superadmin') || hasPerm(myPerms, g.requiredPermission);
@@ -78,7 +85,7 @@ export default function Dictionary() {
     if (f.input === 'monthDay') return MONTH_DAY(v);
     return String(v).slice(0, 80);
   };
-  const toForm = (row: any) => Object.fromEntries(def.fields.map((f: any) => {
+  const toForm = (row: any) => Object.fromEntries(formFields.map((f: any) => {
     const v = row?.[f.name];
     if (f.type === 'stringArray') return [f.name, keepArray(f) ? (v ?? []) : (v ?? []).join('\n')];
     if (f.type === 'json') return [f.name, v ? JSON.stringify(v, null, 1) : ''];
@@ -101,6 +108,7 @@ export default function Dictionary() {
     <>
       <PageHeader title={def.title} subtitle={`Справочник · ${def.group} · редактируют: ${def.roles.join(', ')}`} actions={<Button variant="contained" onClick={() => setEdit({ values: toForm(null) })}>Добавить запись</Button>} />
       {sectionGuide && <Alert severity="info" sx={{ mb: 2 }}><b>{sectionGuide.titleRu}</b><br />{sectionGuide.helpRu}</Alert>}
+      {def.name === 'org-profile' && <OrgFaviconsPanel />}
       <TextField label="Поиск" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (setS(q), setPage(0))} sx={{ mb: 2, maxWidth: 420 }} />
       {list.isLoading ? <Loading /> : list.error ? <ErrorBox error={list.error} /> : (
         <Card sx={{ overflowX: 'auto' }}>
@@ -118,7 +126,7 @@ export default function Dictionary() {
         <DialogTitle>{edit?.__id !== undefined ? 'Редактирование' : 'Новая запись'} — {def.title}</DialogTitle>
         <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
           {err && <Alert severity="error">{err}</Alert>}
-          {edit && def.fields.map((f: any) => {
+          {edit && formFields.map((f: any) => {
             const v = edit.values[f.name];
             const set = (val: any) => setEdit({ ...edit, values: { ...edit.values, [f.name]: val } });
             const label = `${f.label}${f.required ? ' *' : ''}`;
