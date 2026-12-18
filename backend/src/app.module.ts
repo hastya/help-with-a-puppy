@@ -12,6 +12,7 @@ import { AdminAuthController } from './modules/admin/admin-auth.controller';
 import { AdminDictionariesController } from './modules/admin/admin-dictionaries.controller';
 import { AdminMiscController } from './modules/admin/admin-misc.controller';
 import { AdminUsersController } from './modules/admin/admin-users.controller';
+import { AdminUsersV020Controller } from './modules/admin/admin-users-v020.controller'; // v0.2.0 ДОБАВЛЕНО
 import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
 import { CatalogController } from './modules/catalog/catalog.controller';
@@ -43,6 +44,8 @@ const redis = new URL(env.redisUrl);
  *  common/   — авторизация, шифрование, аудит, ошибки
  *  domain/   — чистые расчёты (без инфраструктуры)
  *  modules/  — фичи: auth, me, pets, catalog, push, admin, jobs
+ *
+ * v0.2.0 ИЗМЕНЕНО: в controllers добавлен AdminUsersV020Controller (новые возможности админа по пользователям и питомцам). Остальное без изменений.
  */
 @Module({
   imports: [
@@ -55,7 +58,7 @@ const redis = new URL(env.redisUrl);
     }),
     PushModule,
   ],
-  controllers: [HealthController, AuthController, MeController, PetsController, CatalogController, AdminAuthController, AdminUsersController, AdminDictionariesController, AdminMiscController],
+  controllers: [HealthController, AuthController, MeController, PetsController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminDictionariesController, AdminMiscController],
   providers: [AuthService, PetsService, ReportsService, JobsService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
