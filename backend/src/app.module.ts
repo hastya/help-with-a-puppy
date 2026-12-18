@@ -10,6 +10,7 @@ import { CryptoModule } from './common/crypto.service';
 import { env } from './config/env';
 import { AdminAuthController } from './modules/admin/admin-auth.controller';
 import { AdminDictionariesController } from './modules/admin/admin-dictionaries.controller';
+import { AdminFilesController } from './modules/admin/admin-files.controller'; // v0.2.0 ДОБАВЛЕНО
 import { AdminMiscController } from './modules/admin/admin-misc.controller';
 import { AdminUsersController } from './modules/admin/admin-users.controller';
 import { AdminUsersV020Controller } from './modules/admin/admin-users-v020.controller'; // v0.2.0 ДОБАВЛЕНО
@@ -25,7 +26,11 @@ import { PetsService } from './modules/pets/pets.service';
 import { ReportsService } from './modules/pets/reports.service';
 import { WeightParamsService } from './modules/pets/weight-params.service'; // v0.2.0 ДОБАВЛЕНО
 import { PushModule } from './modules/push/push.module';
+import { FilesController } from './modules/storage/files.controller'; // v0.2.0 ДОБАВЛЕНО
+import { ImageService } from './modules/storage/image.service'; // v0.2.0 ДОБАВЛЕНО
+import { SignedUrlService } from './modules/storage/signed-url.service'; // v0.2.0 ДОБАВЛЕНО
 import { StorageModule } from './modules/storage/storage.service';
+import { StorageSweeperService } from './modules/storage/storage-sweeper.service'; // v0.2.0 ДОБАВЛЕНО
 import { PrismaModule, PrismaService } from './prisma/prisma.service';
 
 /** Проверка жизни для балансировщика / docker healthcheck / мониторинга: GET /api/v1/health */
@@ -47,8 +52,9 @@ const redis = new URL(env.redisUrl);
  *  domain/   — чистые расчёты (без инфраструктуры)
  *  modules/  — фичи: auth, me, pets, catalog, push, admin, jobs
  *
- * v0.2.0 ИЗМЕНЕНО: в controllers добавлены AdminUsersV020Controller (этап 2.2) и AdminWeightController (этап 2.4: расчёт веса для админа);
- * в providers добавлен WeightParamsService (параметры расчёта веса из БД; нужен PetsService). Остальное без изменений.
+ * v0.2.0 ИЗМЕНЕНО: в controllers добавлены AdminUsersV020Controller (этап 2.2), AdminWeightController (этап 2.4: расчёт веса для админа),
+ * AdminFilesController и FilesController (этап 2.5: загрузка и отдача файлов); в providers добавлены WeightParamsService (параметры расчёта веса из БД; нужен PetsService),
+ * ImageService, SignedUrlService, StorageSweeperService (этап 2.5). Остальное без изменений.
  */
 @Module({
   imports: [
@@ -61,7 +67,7 @@ const redis = new URL(env.redisUrl);
     }),
     PushModule,
   ],
-  controllers: [HealthController, AuthController, MeController, PetsController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminWeightController, AdminDictionariesController, AdminMiscController],
-  providers: [AuthService, WeightParamsService, PetsService, ReportsService, JobsService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [HealthController, AuthController, MeController, PetsController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminWeightController, AdminFilesController, FilesController, AdminDictionariesController, AdminMiscController],
+  providers: [AuthService, WeightParamsService, PetsService, ReportsService, JobsService, ImageService, SignedUrlService, StorageSweeperService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
