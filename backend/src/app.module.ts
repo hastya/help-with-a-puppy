@@ -21,6 +21,7 @@ import { CatalogController } from './modules/catalog/catalog.controller';
 import { JobsService } from './modules/jobs/jobs.service';
 import { MailModule } from './modules/mail/mail.service';
 import { MeController } from './modules/me/me.controller';
+import { UserAvatarsController } from './modules/me/user-avatars.controller'; // v0.2.0 ДОБАВЛЕНО
 import { PetsController } from './modules/pets/pets.controller';
 import { PetsService } from './modules/pets/pets.service';
 import { ReportsService } from './modules/pets/reports.service';
@@ -33,7 +34,7 @@ import { StorageModule } from './modules/storage/storage.service';
 import { StorageSweeperService } from './modules/storage/storage-sweeper.service'; // v0.2.0 ДОБАВЛЕНО
 import { PrismaModule, PrismaService } from './prisma/prisma.service';
 
-/** Проверка жизни для балансировщика / docker healthcheck / мониторинга: GET /api/v1/health */
+/** Проверка живости для балансировщика / docker healthcheck / мониторинга: GET /api/v1/health */
 @Controller('health')
 class HealthController {
   constructor(private prisma: PrismaService) {}
@@ -53,8 +54,9 @@ const redis = new URL(env.redisUrl);
  *  modules/  — фичи: auth, me, pets, catalog, push, admin, jobs
  *
  * v0.2.0 ИЗМЕНЕНО: в controllers добавлены AdminUsersV020Controller (этап 2.2), AdminWeightController (этап 2.4: расчёт веса для админа),
- * AdminFilesController и FilesController (этап 2.5: загрузка и отдача файлов); в providers добавлены WeightParamsService (параметры расчёта веса из БД; нужен PetsService),
- * ImageService, SignedUrlService, StorageSweeperService (этап 2.5). Остальное без изменений.
+ * AdminFilesController и FilesController (этап 2.5: загрузка и отдача файлов), UserAvatarsController (этап 2.8: аватары от пользователя);
+ * в providers добавлены WeightParamsService (параметры расчёта веса из БД; нужен PetsService), ImageService, SignedUrlService, StorageSweeperService (этап 2.5).
+ * Остальное без изменений.
  */
 @Module({
   imports: [
@@ -67,7 +69,7 @@ const redis = new URL(env.redisUrl);
     }),
     PushModule,
   ],
-  controllers: [HealthController, AuthController, MeController, PetsController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminWeightController, AdminFilesController, FilesController, AdminDictionariesController, AdminMiscController],
+  controllers: [HealthController, AuthController, MeController, UserAvatarsController, PetsController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminWeightController, AdminFilesController, FilesController, AdminDictionariesController, AdminMiscController],
   providers: [AuthService, WeightParamsService, PetsService, ReportsService, JobsService, ImageService, SignedUrlService, StorageSweeperService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
