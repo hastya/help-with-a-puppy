@@ -3,6 +3,7 @@ package ru.helpwithapet.app.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,7 +30,11 @@ import ru.helpwithapet.app.ui.components.*
 import ru.helpwithapet.app.ui.theme.Danger
 import ru.helpwithapet.app.ui.theme.Warning
 
-/** M-70 Отчётность: вес, соблюдение курса, прививки, дрессировка, расходы и rule-based инсайты */
+/**
+ * M-70 Отчётность: вес, соблюдение курса, прививки, дрессировка, расходы и rule-based инсайты.
+ * v0.2.0 (этап 4.6): в карточке «Расходы за период» появилась кнопка «Учёт расходов» (ExpensesScreen в ExpensesScreens.kt, открывается
+ * внутри этого экрана, «Назад» возвращает к отчёту и обновляет его); текст «учёт расходов доступен в веб-кабинете» убран.
+ */
 @Composable
 fun ReportsScreen(nav: NavHostController) {
     val app = HwpApp.instance
@@ -38,6 +43,9 @@ fun ReportsScreen(nav: NavHostController) {
     var period by remember { mutableStateOf("month") }
     val rep = rememberLoad(petId, period) { petId?.let { app.api.report(it, period) } }
     LaunchedEffect(pets.data) { if (petId == null) petId = pets.data?.firstOrNull()?.id }
+    var sub by remember { mutableStateOf<String?>(null) }
+    BackHandler(sub != null) { sub = null }
+    if (sub == "expenses") { ExpensesScreen { sub = null; rep.reload() }; return }
     Scaffold(topBar = { TopBar("Отчётность") }) { p ->
         Column(Modifier.padding(p).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { pets.data?.forEach { pt -> FilterChip(pt.id == petId, { petId = pt.id; app.prefs.activePetId = pt.id }, { Text(pt.name) }) } }
@@ -64,13 +72,14 @@ fun ReportsScreen(nav: NavHostController) {
                 Stat("Тренировок", "${r.training.sessions} · ${r.training.totalMinutes} мин", Modifier.weight(1f))
             }
             SectionCard("Расходы за период") {
-                if (r.expenses.isEmpty()) Text("Расходов нет. Учёт расходов доступен в веб-кабинете.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (r.expenses.isEmpty()) Text("Расходов нет.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val total = r.expenses.sumOf { it.total ?: 0.0 }
                 r.expenses.forEach { e ->
                     val c = runCatching { Color(android.graphics.Color.parseColor(e.colorHex ?: "#888888")) }.getOrDefault(Color.Gray)
                     Row(verticalAlignment = Alignment.CenterVertically) { Text("●  ", color = c); Text(e.nameRu ?: "", Modifier.weight(1f)); Text("${(e.total ?: 0.0).toInt()} ₽") }
                     LinearProgressIndicator(progress = { if (total > 0) ((e.total ?: 0.0) / total).toFloat() else 0f }, Modifier.fillMaxWidth(), color = c)
                 }
+                OutlinedButton(onClick = { sub = "expenses" }) { Text("Учёт расходов") }
             }
         }
     }
@@ -87,6 +96,8 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
  * чтобы следующий вход на этом устройстве снова требовал код из письма.
  * v0.2.0 (этап 4.3): под карточкой «Профиль» добавлена карточка «Контакты» (ContactsCard.kt); прежний SupportScreen перенесён
  * в SupportScreens.kt (список, архив, история, правка).
+ * v0.2.0 (этап 4.6): добавлена карточка «Безопасность» с кнопкой «Доверенные устройства» (TrustedDevicesScreen в ExpensesScreens.kt,
+ * открывается внутри настроек, «Назад» возвращает к настройкам).
  */
 @Composable
 fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
@@ -98,10 +109,13 @@ fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var confirmLogout by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
+    var sub by remember { mutableStateOf<String?>(null) }
     fun patch(k: String, v: Any) {
         val prim = when (v) { is Boolean -> JsonPrimitive(v); is String -> JsonPrimitive(v); else -> JsonPrimitive(v.toString()) }
         scope.launch { runCatching { s = app.api.updateSettings(mapOf(k to prim)) } }
     }
+    BackHandler(sub != null) { sub = null }
+    if (sub == "devices") { TrustedDevicesScreen { sub = null }; return }
     Scaffold(topBar = { TopBar("Настройки") }) { p ->
         Column(Modifier.padding(p).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             me.data?.let { m -> SectionCard("Профиль") { KV("Имя", m.displayName ?: m.firstName); KV("E-mail", m.email); Text("Изменить ФИО и регион можно в веб-кабинете", style = MaterialTheme.typography.bodySmall) } }
@@ -125,6 +139,9 @@ fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
                     SwitchRow("Советы и новости (маркетинг)", st.marketingPushOptIn) { patch("marketingPushOptIn", it) }
                     SwitchRow("Обезличенная аналитика", st.analyticsOptIn) { patch("analyticsOptIn", it) }
                 }
+            }
+            SectionCard("Безопасность") {
+                TextButton(onClick = { sub = "devices" }) { Text("Доверенные устройства") }
             }
             SectionCard("Помощь") {
                 TextButton(onClick = { nav.navigate(Routes.SUPPORT) }) { Text("Обращения в поддержку") }
