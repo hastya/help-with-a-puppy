@@ -19,11 +19,22 @@ authenticator.options = { window: 1 }; // допускается ±30 с рас�
  *     или { step: '2fa_setup', challenge, otpauthUrl, qrDataUrl } при первом входе.
  *  2. POST /admin/auth/2fa { challenge, code } → { accessToken, admin }.
  * challenge — короткоживущий JWT (5 мин), сам по себе доступа к API не даёт.
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле:
+ *  - ДОБАВЛЕНО: resolvePerms() — права сотрудника собираются из AdminRole по кодам из AdminUser.roles (объединение по всем ролям).
+ *  - ИЗМЕНЕНО: issue() кладёт perms в JWT и в ответ (admin.perms); me() возвращает актуальные perms из БД.
+ *  - Остальная логика входа/2FA/смены пароля без изменений.
  */
 @ApiTags('admin-auth')
 @Controller('admin/auth')
 export class AdminAuthController {
   constructor(private prisma: PrismaService, private jwt: JwtService, private crypto: CryptoService, private audit: AuditService) {}
+
+  /** v0.2.0 ДОБАВЛЕНО: объединение прав всех ролей сотрудника (роль с кодом из AdminUser.roles ↔ AdminRole.code) */
+  private async resolvePerms(roles: string[]): Promise<string[]> {
+    const rows = await this.prisma.adminRole.findMany({ where: { code: { in: roles } }, select: { permissions: true } });
+    return [...new Set(rows.flatMap((r) => r.permissions))];
+  }
 
   @Throttle({ default: { limit: 10, ttl: 900_000 } })
   @Post('login')
@@ -65,16 +76,18 @@ export class AdminAuthController {
 
   private async issue(admin: { id: string; email: string; roles: string[]; fullName: string }, ip: string) {
     await this.prisma.adminUser.update({ where: { id: admin.id }, data: { lastLoginAt: new Date() } });
-    const principal: AdminPrincipal = { sub: admin.id, typ: 'admin', roles: admin.roles, email: admin.email };
+    const perms = await this.resolvePerms(admin.roles); // v0.2.0 ДОБАВЛЕНО
+    const principal: AdminPrincipal = { sub: admin.id, typ: 'admin', roles: admin.roles, email: admin.email, perms }; // v0.2.0 ИЗМЕНЕНО: + perms
     await this.audit.admin(principal, 'admin.login', 'admin', admin.id, undefined, undefined, ip);
-    return { step: 'done', accessToken: this.jwt.sign(principal, { expiresIn: env.adminAccessTtlSec }), admin: { id: admin.id, email: admin.email, fullName: admin.fullName, roles: admin.roles } };
+    return { step: 'done', accessToken: this.jwt.sign(principal, { expiresIn: env.adminAccessTtlSec }), admin: { id: admin.id, email: admin.email, fullName: admin.fullName, roles: admin.roles, perms } };
   }
 
   @UseGuards(AdminAuthGuard)
   @Get('me')
   async me(@CurrentAdmin() a: AdminPrincipal) {
     const admin = await this.prisma.adminUser.findUniqueOrThrow({ where: { id: a.sub } });
-    return { id: admin.id, email: admin.email, fullName: admin.fullName, roles: admin.roles, totpEnabled: admin.totpEnabled, lastLoginAt: admin.lastLoginAt };
+    const perms = await this.resolvePerms(admin.roles); // v0.2.0 ДОБАВЛЕНО: актуальные права из БД
+    return { id: admin.id, email: admin.email, fullName: admin.fullName, roles: admin.roles, perms, totpEnabled: admin.totpEnabled, lastLoginAt: admin.lastLoginAt };
   }
 
   /** Смена пароля (W-57). Минимум 10 символов. */

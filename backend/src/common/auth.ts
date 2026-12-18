@@ -8,6 +8,14 @@ import { env } from '../config/env';
  *  - Пользователи мобильного приложения и кабинета: Bearer access JWT (typ=user, TTL 15 мин).
  *  - Сотрудники админки: Bearer access JWT (typ=admin, roles[]) — выдаётся только после пароля + TOTP.
  *  - Принцип deny-by-default (ТЗ §6.1): каждый контроллер обязан явно указать guard.
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле:
+ *  - ДОБАВЛЕНО: AdminPrincipal.perms — список прав, собранный из таблицы AdminRole по кодам ролей сотрудника (при входе).
+ *    Изменение прав роли применяется при следующем входе сотрудника (по истечении access-токена).
+ *  - ДОБАВЛЕНО: hasPerm() и декоратор @Perm('pets.edit') — проверка прав. Поддерживаются маски: '*' (всё), 'pets.*'.
+ *  - ИЗМЕНЕНО: @Roles() принимает любые строки (раньше — только значения ADMIN_ROLES), т.к. роли теперь создаются в админке.
+ *  - ИЗМЕНЕНО: AdminAuthGuard пропускает обладателя права '*' так же, как superadmin.
+ *  - СОХРАНЕНО: ADMIN_ROLES (системные роли) и прежняя логика @Roles() — старые контроллеры работают без правок.
  */
 
 export interface UserPrincipal {
@@ -20,11 +28,23 @@ export interface AdminPrincipal {
   typ: 'admin';
   roles: string[];
   email: string;
+  perms?: string[]; // v0.2.0 ДОБАВЛЕНО
 }
 
-/** Матрица ролей админки. superadmin имеет все права. */
+/** Системные роли админки (создаются сидом, см. миграцию 20261218000100). superadmin имеет все права. */
 export const ADMIN_ROLES = ['superadmin', 'manager', 'content', 'veterinarian', 'support', 'analyst'] as const;
 export type AdminRole = (typeof ADMIN_ROLES)[number];
+
+/**
+ * v0.2.0 ДОБАВЛЕНО: проверка права. Права вида 'раздел.действие' (pets.edit, users.read, dict.regions.edit).
+ * Маски: '*' — всё; 'pets.*' — всё в разделе pets (включая pets.read, pets.edit).
+ */
+export function hasPerm(p: { roles?: string[]; perms?: string[] }, need: string): boolean {
+  if (p.roles?.includes('superadmin')) return true;
+  const perms = p.perms ?? [];
+  if (perms.includes('*')) return true;
+  return perms.some((x) => x === need || (x.endsWith('.*') && (need === x.slice(0, -2) || need.startsWith(x.slice(0, -1)))));
+}
 
 export const jwtModuleOptions = () =>
   env.jwtPrivateKey && env.jwtPublicKey
@@ -55,8 +75,12 @@ export class UserAuthGuard implements CanActivate {
 }
 
 export const ROLES_KEY = 'admin_roles';
-/** Ограничение доступа к методу админки по ролям. Пример: @Roles('manager','content') */
-export const Roles = (...roles: AdminRole[]) => SetMetadata(ROLES_KEY, roles);
+/** Ограничение доступа к методу админки по ролям. Пример: @Roles('manager','content'). v0.2.0 ИЗМЕНЕНО: принимает любые коды ролей. */
+export const Roles = (...roles: string[]) => SetMetadata(ROLES_KEY, roles);
+
+/** v0.2.0 ДОБАВЛЕНО: ограничение по праву (достаточно любого из перечисленных). Пример: @Perm('pets.edit') */
+export const PERMS_KEY = 'admin_perms';
+export const Perm = (...perms: string[]) => SetMetadata(PERMS_KEY, perms);
 
 @Injectable()
 export class AdminAuthGuard implements CanActivate {
@@ -71,9 +95,14 @@ export class AdminAuthGuard implements CanActivate {
     }
     if (p.typ !== 'admin') throw new ForbiddenException({ code: 'auth.forbidden', message: 'Нет доступа' });
     ctx.switchToHttp().getRequest().admin = p;
-    const need = this.reflector.getAllAndOverride<AdminRole[]>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
-    if (!need?.length || p.roles.includes('superadmin') || need.some((r) => p.roles.includes(r))) return true;
-    throw new ForbiddenException({ code: 'auth.role_required', message: `Требуется роль: ${need.join(', ')}` });
+    const need = this.reflector.getAllAndOverride<string[]>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
+    // v0.2.0 ИЗМЕНЕНО: право '*' приравнено к superadmin
+    const rolesOk = !need?.length || p.roles.includes('superadmin') || (p.perms ?? []).includes('*') || need.some((r) => p.roles.includes(r));
+    if (!rolesOk) throw new ForbiddenException({ code: 'auth.role_required', message: `Требуется роль: ${need.join(', ')}` });
+    // v0.2.0 ДОБАВЛЕНО: проверка @Perm()
+    const needPerms = this.reflector.getAllAndOverride<string[]>(PERMS_KEY, [ctx.getHandler(), ctx.getClass()]);
+    if (needPerms?.length && !needPerms.some((x) => hasPerm(p, x))) throw new ForbiddenException({ code: 'auth.perm_required', message: `Недостаточно прав: ${needPerms.join(', ')}` });
+    return true;
   }
 }
 
