@@ -6,6 +6,7 @@ import { CryptoService } from '../../common/crypto.service';
 import { AuditService } from '../../common/audit.service';
 import { env } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
+import { LegalService, isLegalType } from '../legal/legal.service';
 import { MailService } from '../mail/mail.service';
 
 const OTP_TTL_SEC = 300;
@@ -25,6 +26,8 @@ export interface DeviceInfo {
  *
  * v0.2.0 (этап 4.1): requestOtp теперь возвращает isNewUser (есть ли уже аккаунт с этим e-mail) — клиент показывает согласия
  * только новым пользователям. Блокировка и статусы аккаунта здесь не раскрываются.
+ * v0.2.0 (этап 4.2): при регистрации docVersion для terms/privacy берётся из опубликованной версии соглашения (LegalService),
+ * а не зашитое '1.0'. Для marketing/analytics остаётся '1.0' (PDF-документа у них нет).
  *
  * ДЛЯ РАЗРАБОТЧИКА — подключение Яндекс ID / VK ID / Google (волна MVP по ТЗ):
  *   добавить OAuthController: /auth/oauth/:provider/start (state+nonce+PKCE S256 → oauth_attempts)
@@ -34,7 +37,7 @@ export interface DeviceInfo {
  */
 @Injectable()
 export class AuthService {
-  constructor(private prisma: PrismaService, private crypto: CryptoService, private jwt: JwtService, private mail: MailService, private audit: AuditService) {}
+  constructor(private prisma: PrismaService, private crypto: CryptoService, private jwt: JwtService, private mail: MailService, private audit: AuditService, private legal: LegalService) {}
 
   /** Шаг 1: запрос кода. Лимиты: resend ≥60 с, ≤5/час на email (ТЗ §2.1.2). */
   async requestOtp(emailRaw: string, ip: string, deviceId?: string) {
@@ -84,11 +87,15 @@ export class AuthService {
       // Обязательные согласия (ТЗ §5.4): оферта+политика и обработка ПДн — без них аккаунт не создаётся
       const required = ['terms', 'privacy'];
       if (!required.every((r) => consents?.includes(r))) throw new BadRequestException({ code: 'auth.consents_required', message: 'Необходимо принять оферту и согласие на обработку ПДн' });
+      // v0.2.0 (4.2): версия документа — из опубликованной версии соглашения; для marketing/analytics — '1.0'
+      const consentRows = await Promise.all(consents!.map(async (c) => ({
+        docType: c, docVersion: isLegalType(c) ? await this.legal.versionLabel(c) : '1.0', action: 'granted', ip, userAgent: ua, source: device.platform ?? 'web',
+      })));
       user = await this.prisma.user.create({
         data: {
           emailEnc: this.crypto.encrypt(email)!, emailHash: targetHash, emailMasked: CryptoService.maskEmail(email),
           settings: { create: { marketingPushOptIn: consents!.includes('marketing'), analyticsOptIn: consents!.includes('analytics'), crossBorderPushOptIn: consents!.includes('cross_border_push') } },
-          consents: { create: consents!.map((c) => ({ docType: c, docVersion: '1.0', action: 'granted', ip, userAgent: ua, source: device.platform ?? 'web' })) },
+          consents: { create: consentRows },
         },
       });
       await this.audit.user(user.id, 'user.register', 'user', user.id, ip);
