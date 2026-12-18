@@ -11,6 +11,7 @@ import { env } from './config/env';
 import { AdminAuthController } from './modules/admin/admin-auth.controller';
 import { AdminDictionariesController } from './modules/admin/admin-dictionaries.controller';
 import { AdminFilesController } from './modules/admin/admin-files.controller'; // v0.2.0 ДОБАВЛЕНО
+import { AdminLegalController } from './modules/admin/admin-legal.controller'; // v0.2.0 ДОБАВЛЕНО (4.2)
 import { AdminMiscController } from './modules/admin/admin-misc.controller';
 import { AdminSupportController } from './modules/admin/admin-support.controller'; // v0.2.0 ДОБАВЛЕНО (3.4c-2)
 import { AdminUsersController } from './modules/admin/admin-users.controller';
@@ -22,6 +23,8 @@ import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
 import { CatalogController } from './modules/catalog/catalog.controller';
 import { JobsService } from './modules/jobs/jobs.service';
+import { LegalController, MeLegalController } from './modules/legal/legal.controller'; // v0.2.0 ДОБАВЛЕНО (4.2)
+import { LegalService } from './modules/legal/legal.service'; // v0.2.0 ДОБАВЛЕНО (4.2)
 import { MailModule } from './modules/mail/mail.service';
 import { MeContactsController } from './modules/me/me-contacts.controller'; // v0.2.0 ДОБАВЛЕНО (3.4a)
 import { MeExpensesController } from './modules/me/me-expenses.controller'; // v0.2.0 ДОБАВЛЕНО (3.4c-1)
@@ -74,6 +77,7 @@ const redis = new URL(env.redisUrl);
  * [3.4c-1] ДОБАВЛЕНО: MeExpensesController (правка расхода), MeSupportController (обращения: правка, архив, история).
  * [3.4c-2] ДОБАВЛЕНО: AdminSupportController (админские обращения: ответ, правка ответа, статус, история).
  * [3.4d] ДОБАВЛЕНО: AuthTrustController («доверенное устройство»: вход без кода, список и отзыв).
+ * [4.2] ДОБАВЛЕНО: LegalController, MeLegalController (публичные документы и повторное подтверждение), AdminLegalController (админка: PDF соглашений с версиями), LegalService.
  * Остальное без изменений.
  */
 @Module({
@@ -87,7 +91,7 @@ const redis = new URL(env.redisUrl);
     }),
     PushModule,
   ],
-  controllers: [HealthController, AuthController, AuthTrustController, MeController, MeContactsController, MeExpensesController, MeSupportController, UserAvatarsController, PetsController, PetMediaController, TrainingController, NutritionController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminWeightController, AdminFilesController, AdminVideoController, FilesController, AdminDictionariesController, AdminMiscController, AdminSupportController],
-  providers: [AuthService, WeightParamsService, PetsService, ReportsService, TrainingService, NutritionService, JobsService, ImageService, SignedUrlService, StorageSweeperService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [HealthController, AuthController, AuthTrustController, MeController, MeContactsController, MeExpensesController, MeSupportController, UserAvatarsController, PetsController, PetMediaController, TrainingController, NutritionController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminWeightController, AdminFilesController, AdminVideoController, FilesController, AdminDictionariesController, AdminMiscController, AdminSupportController, LegalController, MeLegalController, AdminLegalController],
+  providers: [AuthService, LegalService, WeightParamsService, PetsService, ReportsService, TrainingService, NutritionService, JobsService, ImageService, SignedUrlService, StorageSweeperService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
