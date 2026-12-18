@@ -9,6 +9,7 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { PetAdminPanel } from '@/components/admin/PetAdminPanel';
 import { PetVaccinationsPanel } from '@/components/admin/PetVaccinationsPanel';
+import { PetWeightPanel } from '@/components/admin/PetWeightPanel';
 import { Confirm, ErrorBox, Loading, PageHeader, StatusChip } from '@/components/ui';
 import { SIZE_RU, STAGE_RU, ageRu, api, fmtDate } from '@/lib/api';
 
@@ -16,10 +17,11 @@ import { SIZE_RU, STAGE_RU, ageRu, api, fmtDate } from '@/lib/api';
  * W-08 Карточка питомца в админке: корректировка данных, прививок, плана дрессировки
  * (добавить/убрать навык, перенести неделю, заметка кинолога) и персональные рекомендации.
  *
- * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 3.2b):
- *  - ДОБАВЛЕНО: вкладка «Управление» (components/admin/PetAdminPanel.tsx): аватар, владелец (привязка/перепривязка/отвязка), галерея фото и видео, сброс данных, удаление питомца.
- *  - ИЗМЕНЕНО: вкладка «Прививки» заменена на components/admin/PetVaccinationsPanel.tsx (добавление, полная правка, сброс статуса, удаление).
- *  - ИСПРАВЛЕНО: у питомца без владельца (owner = null) страница раньше падала на p.owner.id.
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этапы 3.2b и 3.3b-2):
+ *  - (3.2b) ДОБАВЛЕНО: вкладка «Управление» (components/admin/PetAdminPanel.tsx): аватар, владелец (привязка/перепривязка/отвязка), галерея фото и видео, сброс данных, удаление питомца.
+ *  - (3.2b) ИЗМЕНЕНО: вкладка «Прививки» заменена на components/admin/PetVaccinationsPanel.tsx (добавление, полная правка, сброс статуса, удаление).
+ *  - (3.2b) ИСПРАВЛЕНО: у питомца без владельца (owner = null) страница раньше падала на p.owner.id.
+ *  - (3.3b-2) ИЗМЕНЕНО: вкладка «Вес» заменена на components/admin/PetWeightPanel.tsx (вердикт, коридор нормы, формула по шагам, история).
  *  - Остальное без изменений.
  */
 export default function AdminPet() {
@@ -73,7 +75,7 @@ export default function AdminPet() {
         </Grid>
       )}
       {tab === 'health' && <PetVaccinationsPanel petId={id} items={p.vaccinations} onChanged={refresh} />}
-      {tab === 'weight' && <Card><Table size="small"><TableHead><TableRow><TableCell>Дата</TableCell><TableCell>Вес</TableCell><TableCell>Заметка</TableCell></TableRow></TableHead><TableBody>{p.weights.map((w: any) => <TableRow key={w.id}><TableCell>{fmtDate(w.measuredAt)}</TableCell><TableCell>{w.weightKg} кг</TableCell><TableCell>{w.note}</TableCell></TableRow>)}</TableBody></Table></Card>}
+      {tab === 'weight' && <PetWeightPanel petId={id} />}
       {tab === 'info' && <Card><CardContent><Table size="small"><TableBody>{[['Дата рождения', fmtDate(p.birthDate)], ['Пол', p.sex === 'male' ? 'Кобель' : 'Сука'], ['Стерилизация', p.isNeutered ? 'Да' : 'Нет'], ['Активность', p.activityLevel], ['Регион', p.regionCode], ['Чип', p.chipNumber ?? '—'], ['План питания', p.nutrition ? `${p.nutrition.merKcal} ккал · ${p.nutrition.dailyGrams} г/сут` : '—'], ['История стадий', p.stageHistory.map((s: any) => `${fmtDate(s.occurredAt)}: ${STAGE_RU[s.toStage]} (${s.reason})`).join('; ')]].map(([k, v]) => <TableRow key={k}><TableCell sx={{ color: 'text.secondary' }}>{k}</TableCell><TableCell>{v}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>}
       {tab === 'manage' && <PetAdminPanel id={id} name={p.name} avatarUrl={p.avatarUrl} owner={p.owner} onChanged={refresh} />}
 
