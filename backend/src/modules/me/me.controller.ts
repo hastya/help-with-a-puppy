@@ -6,19 +6,25 @@ import { CryptoService } from '../../common/crypto.service';
 import * as calc from '../../domain/pet-calc';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuthService } from '../auth/auth.service';
+import { SignedUrlService } from '../storage/signed-url.service'; // v0.2.0 ДОБАВЛЕНО
 
 const UUID = new ParseUUIDPipe();
 
 /**
  * Профиль и данные текущего пользователя (/api/v1/me/...): онбординг, настройки, согласия,
  * сессии, push-токены, центр уведомлений, экран «Сегодня», расходы, «Моя клиника», симптом-чекер.
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 2.7):
+ *  - ДОБАВЛЕНО: зависимость SignedUrlService. В БД аватары хранятся как ключи файлов, поэтому профиль (profileView: поле avatarUrl)
+ *    и экран «Сегодня» (pet.avatarUrl) теперь отдают подписанные ссылки (стабильные в течение часа — см. signed-url.service.ts).
+ *  - Остальное без изменений.
  */
 @ApiTags('me')
 @ApiBearerAuth()
 @UseGuards(UserAuthGuard)
 @Controller('me')
 export class MeController {
-  constructor(private prisma: PrismaService, private crypto: CryptoService, private auth: AuthService, private audit: AuditService) {}
+  constructor(private prisma: PrismaService, private crypto: CryptoService, private auth: AuthService, private audit: AuditService, private urls: SignedUrlService) {}
 
   @Get()
   async me(@CurrentUser() u: UserPrincipal) {
@@ -30,6 +36,7 @@ export class MeController {
     return {
       id: user.id, email: this.crypto.decrypt(user.emailEnc), displayName: user.displayName,
       firstName: this.crypto.decrypt(user.firstNameEnc), lastName: this.crypto.decrypt(user.lastNameEnc), middleName: this.crypto.decrypt(user.middleNameEnc),
+      avatarUrl: this.urls.signStable(user.avatarUrl), // v0.2.0 ДОБАВЛЕНО
       birthYear: user.birthYear, sex: user.sex, locale: user.locale, timezone: user.timezone, regionCode: user.regionCode, unitsSystem: user.unitsSystem,
       experienceLevel: user.experienceLevel, goals: user.goals, onboardingCompleted: !!user.onboardingCompletedAt, status: user.status,
       storageUsedBytes: Number(user.storageUsedBytes), storageQuotaBytes: Number(user.storageQuotaBytes), settings: user.settings,
@@ -176,7 +183,7 @@ export class MeController {
       const ageM = calc.ageMonths(p.birthDate);
       const weighEvery = p.lifeStage === 'puppy' ? 7 : p.lifeStage === 'senior' ? 15 : 30;
       result.push({
-        pet: { id: p.id, name: p.name, breed: p.breed.nameRu, lifeStage: p.lifeStage, sizeClass: p.sizeClass, ageMonths: ageM, avatarUrl: p.avatarUrl, currentWeightKg: p.currentWeightKg ? Number(p.currentWeightKg) : null },
+        pet: { id: p.id, name: p.name, breed: p.breed.nameRu, lifeStage: p.lifeStage, sizeClass: p.sizeClass, ageMonths: ageM, avatarUrl: this.urls.signStable(p.avatarUrl), currentWeightKg: p.currentWeightKg ? Number(p.currentWeightKg) : null },
         medications: meds.map((m) => ({ id: m.id, scheduledAt: m.scheduledAt, status: m.status, name: m.course.medication?.name ?? m.course.customName, dose: `${Number(m.course.doseValue)} ${m.course.doseUnit}`, isCritical: m.course.isCritical })),
         vaccinations: vacc.map((v) => ({ id: v.id, title: v.title, plannedDate: v.plannedDate, status: v.status })),
         feeding: { done: feedings, planned: plan?.mealsPerDay ?? calc.mealsPerDay(ageM, p.lifeStage as any, p.sizeClass as any), gramsPerMeal: plan?.gramsPerMeal ?? null },

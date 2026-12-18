@@ -3,6 +3,7 @@ import { Breed, Pet, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import * as calc from '../../domain/pet-calc';
 import { corridorWith, growthP50With, weightZoneWith } from '../../domain/weight-params'; // v0.2.0 ДОБАВЛЕНО
+import { SignedUrlService } from '../storage/signed-url.service'; // v0.2.0 ДОБАВЛЕНО
 import { WeightParamsService } from './weight-params.service'; // v0.2.0 ДОБАВЛЕНО
 
 export interface PetInput {
@@ -34,15 +35,18 @@ const num = (d: Prisma.Decimal | null | undefined) => (d == null ? null : Number
  * Проверка владения выполняется на уровне сервиса (ТЗ §4.1) — метод assertAccess()
  * обязателен в каждом методе, принимающем petId от клиента (защита от IDOR).
  *
- * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 2.4):
- *  - ДОБАВЛЕНО: зависимость WeightParamsService (конструктор). Нормы веса (normP50) и статус веса (get) считаются по параметрам из БД,
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этапы 2.4 и 2.7):
+ *  - ДОБАВЛЕНО (2.4): зависимость WeightParamsService (конструктор). Нормы веса (normP50) и статус веса (get) считаются по параметрам из БД,
  *    которые администратор редактирует в админке (раздел «Расчёт веса»). Значения по умолчанию совпадают с прежними константами pet-calc.ts.
- *  - ИЗМЕНЕНО: rebuildTrainingPlan() — у питомца может не быть владельца (Pet.owner необязателен): тогда опыт «none» и пустые цели.
+ *  - ИЗМЕНЕНО (2.4): rebuildTrainingPlan() — у питомца может не быть владельца (Pet.owner необязателен): тогда опыт «none» и пустые цели.
+ *  - ДОБАВЛЕНО (2.7): зависимость SignedUrlService. view() заменяет avatarUrl (в БД лежит ключ файла) на подписанную ссылку, которую
+ *    приложение и web могут сразу использовать в <img>/Image. Ссылка стабильна в течение часа (удобно для кэша изображений).
+ *    view() используется и в админке (список и карточка питомца) — там аватар тоже приходит ссылкой.
  *  - Остальное без изменений.
  */
 @Injectable()
 export class PetsService {
-  constructor(private prisma: PrismaService, private weightParams: WeightParamsService) {}
+  constructor(private prisma: PrismaService, private weightParams: WeightParamsService, private urls: SignedUrlService) {}
 
   // ------------------------------------------------------------ доступ ----
 
@@ -108,6 +112,8 @@ export class PetsService {
   view(p: any) {
     return {
       ...p,
+      // v0.2.0 ИЗМЕНЕНО: в БД лежит ключ файла — клиенту отдаём подписанную ссылку (null, если аватара нет)
+      avatarUrl: this.urls.signStable(p.avatarUrl),
       currentWeightKg: num(p.currentWeightKg),
       expectedAdultWeightKg: num(p.expectedAdultWeightKg),
       ageMonths: calc.ageMonths(p.birthDate),
