@@ -144,12 +144,16 @@ fun Avatar(name: String, size: Int = 48) {
     }
 }
 
-/** M-20 Список питомцев */
+/**
+ * M-20 Список питомцев.
+ * v0.2.0 (этап 4.7): в списке показываются фото питомцев (RemoteAvatar, AvatarViews.kt); буква — если фото нет.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PetsScreen(nav: NavHostController) {
     val app = HwpApp.instance
     val pets = rememberLoad { app.api.pets() }
+    val avatars = rememberLoad { app.api.petsAvatars() }
     Scaffold(topBar = { TopBar("Питомцы") }, floatingActionButton = {
         FloatingActionButton(onClick = { nav.navigate(Routes.PET_NEW) }) { Icon(Icons.Filled.Add, "Добавить питомца") }
     }) { p ->
@@ -159,7 +163,7 @@ fun PetsScreen(nav: NavHostController) {
                 items(list, key = { it.id }) { pet ->
                     ElevatedCard(onClick = { app.prefs.activePetId = pet.id; nav.navigate(Routes.pet(pet.id)) }, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Avatar(pet.name); Spacer(Modifier.width(12.dp))
+                            RemoteAvatar(avatars.data?.firstOrNull { it.id == pet.id }?.avatarUrl, pet.name); Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(pet.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text("${pet.breed?.nameRu ?: ""} · ${ageText(pet.ageMonths)}", style = MaterialTheme.typography.bodySmall)
@@ -245,7 +249,11 @@ fun DateDialog(initial: String, onDismiss: () -> Unit, onPick: (String) -> Unit)
     }, dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }) { DatePicker(st) }
 }
 
-/** M-22 Карточка питомца (хаб): основное, вес относительно нормы, особенности породы, переходы в разделы */
+/**
+ * M-22 Карточка питомца (хаб): основное, вес относительно нормы, особенности породы, переходы в разделы.
+ * v0.2.0 (этап 4.7): фото питомца — нажатие на аватар открывает «Выбрать фото / Удалить» (EditableAvatar, AvatarViews.kt);
+ * для «помощника» (role = caretaker) фото только просматривается.
+ */
 @Composable
 fun PetHubScreen(id: String, nav: NavHostController) {
     val app = HwpApp.instance
@@ -256,7 +264,12 @@ fun PetHubScreen(id: String, nav: NavHostController) {
             Column(Modifier.padding(p).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(pt.name, 56); Spacer(Modifier.width(12.dp))
+                        EditableAvatar(
+                            pt.name, 56, canEdit = pt.role != "caretaker",
+                            load = { app.api.petAvatar(id).avatarUrl },
+                            upload = { app.api.setPetAvatar(id, it).avatarUrl },
+                            remove = { app.api.deletePetAvatar(id) },
+                        ); Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(pt.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text(pt.breed?.nameRu ?: "", style = MaterialTheme.typography.bodyMedium)

@@ -27,6 +27,8 @@ import retrofit2.http.Query
  *   updateCustomSkill / deleteCustomSkill, addPlanItem / removePlanItem (training.controller.ts, pets.controller.ts); DTO — TrainingModels.kt.
  * v0.2.0 (этап 4.6): добавлены expenses / addExpense / editExpense / deleteExpense (me.controller.ts, me-expenses.controller.ts)
  *   и trustedDevices / revokeAllTrusted (auth-trust.controller.ts); DTO — ExpenseModels.kt. Отзыв одного устройства — существующий untrust().
+ * v0.2.0 (этап 4.7): добавлены setMyAvatar / deleteMyAvatar / setPetAvatar / deletePetAvatar (user-avatars.controller.ts) и лёгкие чтения
+ *   meAvatar / petAvatar / petsAvatars (те же маршруты, что me() / pet() / pets(), но с моделью из одного поля avatarUrl); DTO — AvatarModels.kt.
  */
 interface HwpApi {
     // --- auth (без токена)
@@ -71,6 +73,15 @@ interface HwpApi {
     @POST("me/symptom-check") suspend fun symptomCheck(@Body b: SymptomCheckReq): SymptomResult
     @POST("me/support") suspend fun support(@Body b: SupportReq): JsonObject
     @POST("me/delete") suspend fun requestDeletion(@Body b: DeleteReq): JsonObject
+
+    // --- аватары (этап 4.7): загрузка (multipart, поле file) и удаление; чтение только поля avatarUrl
+    @Multipart @POST("me/avatar") suspend fun setMyAvatar(@Part file: MultipartBody.Part): AvatarResp
+    @DELETE("me/avatar") suspend fun deleteMyAvatar(): JsonObject
+    @Multipart @POST("pets/{id}/avatar") suspend fun setPetAvatar(@Path("id") id: String, @Part file: MultipartBody.Part): AvatarResp
+    @DELETE("pets/{id}/avatar") suspend fun deletePetAvatar(@Path("id") id: String): JsonObject
+    @GET("me") suspend fun meAvatar(): AvatarHolder
+    @GET("pets/{id}") suspend fun petAvatar(@Path("id") id: String): AvatarHolder
+    @GET("pets") suspend fun petsAvatars(): List<PetAvatarItem>
 
     // --- расходы (этап 4.6): список с фильтрами, добавление, правка, удаление
     @GET("me/expenses") suspend fun expenses(@Query("petId") petId: String? = null, @Query("from") from: String? = null): ExpensesResp
