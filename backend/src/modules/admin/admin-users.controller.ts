@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
-import { AdminAuthGuard, AdminPrincipal, ClientIp, CurrentAdmin, Roles } from '../../common/auth';
+import { AdminAuthGuard, AdminPrincipal, ClientIp, CurrentAdmin, Perm, Roles } from '../../common/auth';
 import { AuditService } from '../../common/audit.service';
 import { CryptoService } from '../../common/crypto.service';
 import * as calc from '../../domain/pet-calc';
@@ -17,6 +17,14 @@ const UUID = new ParseUUIDPipe();
  *    доступно ролям superadmin/support/manager и пишется в аудит (ТЗ §6.1, право pii.unmask).
  *  - Менеджер может корректировать данные профиля и питомца, план и рекомендации по дрессировке.
  *  - «Моя клиника» пользователя в админке НЕ показывается (ТЗ §2.6.6).
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 2.3):
+ *  - ДОБАВЛЕНО: декоратор @Perm(...) у каждого метода, чтобы роли, созданные в админке, могли работать с ними
+ *    (guard пропускает, если выполнена роль ИЛИ право). Права: users.read / users.edit / users.pii, pets.read / pets.edit, training.edit.
+ *    Старые @Roles оставлены без изменений — системные роли работают как раньше.
+ *  - ИЗМЕНЕНО: addRec() — push-уведомление владельцу отправляется только если владелец есть
+ *    (Pet.ownerUserId теперь необязателен; раньше значение передавалось без проверки, это нарушало типы).
+ *  - Остальная логика без изменений. Новые возможности админа — в admin-users-v020.controller.ts.
  */
 @ApiTags('admin-users')
 @ApiBearerAuth()
@@ -27,6 +35,7 @@ export class AdminUsersController {
 
   @Get('users')
   @Roles('manager', 'support', 'analyst')
+  @Perm('users.read') // v0.2.0 ДОБАВЛЕНО
   async users(@Query('q') q?: string, @Query('status') status?: string, @Query('page') page = '1', @Query('pageSize') pageSize = '25') {
     const take = Math.min(Number(pageSize) || 25, 100);
     const skip = (Math.max(Number(page) || 1, 1) - 1) * take;
@@ -54,6 +63,7 @@ export class AdminUsersController {
 
   @Get('users/:id')
   @Roles('manager', 'support', 'analyst')
+  @Perm('users.read') // v0.2.0 ДОБАВЛЕНО
   async user(@Param('id', UUID) id: string) {
     const u = await this.prisma.user.findUniqueOrThrow({
       where: { id },
@@ -84,6 +94,7 @@ export class AdminUsersController {
   /** Раскрытие ПДн с обязательной причиной (журналируется) */
   @Post('users/:id/unmask')
   @Roles('support', 'manager')
+  @Perm('users.pii') // v0.2.0 ДОБАВЛЕНО
   async unmask(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string, @Body() b: { reason: string }, @ClientIp() ip: string) {
     if (!b.reason || b.reason.trim().length < 5) throw new BadRequestException({ code: 'pii.reason', message: 'Укажите причину раскрытия (не короче 5 символов)' });
     const u = await this.prisma.user.findUniqueOrThrow({ where: { id } });
@@ -94,6 +105,7 @@ export class AdminUsersController {
   /** Корректировка профиля пользователя менеджером */
   @Patch('users/:id')
   @Roles('manager', 'support')
+  @Perm('users.edit') // v0.2.0 ДОБАВЛЕНО
   async updateUser(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string, @Body() b: any, @ClientIp() ip: string) {
     const data: Prisma.UserUpdateInput = {};
     const plain = ['displayName', 'birthYear', 'regionCode', 'experienceLevel', 'goals', 'locale', 'timezone', 'adminNote', 'sex'] as const;
@@ -115,6 +127,7 @@ export class AdminUsersController {
 
   @Post('users/:id/sessions/revoke-all')
   @Roles('support', 'manager')
+  @Perm('users.edit') // v0.2.0 ДОБАВЛЕНО
   async revokeAll(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string) {
     await this.prisma.authSession.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date(), revokeReason: 'admin_revoked' } });
     await this.audit.admin(a, 'user.sessions_revoked', 'user', id);
@@ -124,6 +137,7 @@ export class AdminUsersController {
   /** Персональное push-сообщение пользователю (например, ответ поддержки или тест доставки) */
   @Post('users/:id/push')
   @Roles('manager', 'support')
+  @Perm('users.edit') // v0.2.0 ДОБАВЛЕНО
   async pushUser(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string, @Body() b: { title: string; body: string; deeplink?: string }) {
     if (!b.title || !b.body) throw new BadRequestException({ code: 'push.required', message: 'Заголовок и текст обязательны' });
     const n = await this.push.notifyUser(id, 'system', b.title, b.body, { deeplink: b.deeplink });
@@ -135,6 +149,7 @@ export class AdminUsersController {
 
   @Get('pets')
   @Roles('manager', 'support', 'veterinarian', 'analyst')
+  @Perm('pets.read') // v0.2.0 ДОБАВЛЕНО
   async petsList(@Query('q') q?: string, @Query('lifeStage') lifeStage?: string, @Query('breedId') breedId?: string, @Query('page') page = '1', @Query('pageSize') pageSize = '25') {
     const take = Math.min(Number(pageSize) || 25, 100);
     const where: Prisma.PetWhereInput = { deletedAt: null, ...(lifeStage ? { lifeStage } : {}), ...(breedId ? { breedId } : {}), ...(q ? { name: { contains: q, mode: 'insensitive' } } : {}) };
@@ -147,6 +162,7 @@ export class AdminUsersController {
 
   @Get('pets/:id')
   @Roles('manager', 'support', 'veterinarian', 'analyst')
+  @Perm('pets.read') // v0.2.0 ДОБАВЛЕНО
   async pet(@Param('id', UUID) id: string) {
     const pet = await this.prisma.pet.findUniqueOrThrow({ where: { id }, include: { breed: true, owner: { select: { id: true, displayName: true, emailMasked: true, experienceLevel: true, goals: true } }, members: true, stageHistory: { orderBy: { occurredAt: 'desc' } } } });
     const [weights, vaccinations, meds, training, nutrition] = await Promise.all([
@@ -161,6 +177,7 @@ export class AdminUsersController {
 
   @Patch('pets/:id')
   @Roles('manager', 'support', 'veterinarian')
+  @Perm('pets.edit') // v0.2.0 ДОБАВЛЕНО
   async updatePet(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string, @Body() b: any) {
     const r = await this.pets.update(id, b);
     await this.audit.admin(a, 'pet.update', 'pet', id, b);
@@ -169,6 +186,7 @@ export class AdminUsersController {
 
   @Patch('pets/:id/vaccinations/:vid')
   @Roles('veterinarian', 'manager')
+  @Perm('pets.edit') // v0.2.0 ДОБАВЛЕНО
   async updVacc(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string, @Param('vid', UUID) vid: string, @Body() b: any) {
     const v = await this.prisma.petVaccination.update({
       where: { id: vid },
@@ -182,6 +200,7 @@ export class AdminUsersController {
 
   @Post('pets/:id/training/rebuild')
   @Roles('manager', 'content')
+  @Perm('training.edit') // v0.2.0 ДОБАВЛЕНО
   async rebuild(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string) {
     await this.pets.rebuildTrainingPlan(id);
     await this.audit.admin(a, 'training.rebuild', 'pet', id);
@@ -191,6 +210,7 @@ export class AdminUsersController {
   /** Добавить навык в план (например, по запросу владельца или рекомендации кинолога) */
   @Post('pets/:id/training/items')
   @Roles('manager', 'content')
+  @Perm('training.edit') // v0.2.0 ДОБАВЛЕНО
   async addItem(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string, @Body() b: { skillId: string; weekNumber: number; targetReps?: number; adminNote?: string }) {
     const plan = await this.prisma.trainingPlan.findFirst({ where: { petId: id, status: 'active' }, orderBy: { createdAt: 'desc' } });
     if (!plan) throw new BadRequestException({ code: 'training.no_plan', message: 'У питомца нет активного плана — пересоберите план' });
@@ -202,6 +222,7 @@ export class AdminUsersController {
 
   @Patch('pets/:id/training/items/:itemId')
   @Roles('manager', 'content')
+  @Perm('training.edit') // v0.2.0 ДОБАВЛЕНО
   async updItem(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string, @Param('itemId', UUID) itemId: string, @Body() b: { weekNumber?: number; targetReps?: number; adminNote?: string }) {
     const item = await this.prisma.trainingPlanItem.update({ where: { id: itemId }, data: { weekNumber: b.weekNumber, targetReps: b.targetReps, adminNote: b.adminNote } });
     await this.audit.admin(a, 'training.item_update', 'pet', id, b);
@@ -210,6 +231,7 @@ export class AdminUsersController {
 
   @Delete('pets/:id/training/items/:itemId')
   @Roles('manager', 'content')
+  @Perm('training.edit') // v0.2.0 ДОБАВЛЕНО
   async delItem(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string, @Param('itemId', UUID) itemId: string) {
     await this.prisma.trainingPlanItem.delete({ where: { id: itemId } });
     await this.audit.admin(a, 'training.item_delete', 'pet', id, { itemId });
@@ -219,13 +241,15 @@ export class AdminUsersController {
   /** Персональные рекомендации — отображаются пользователю в разделе «Дрессировка» приложения и кабинета */
   @Post('pets/:id/recommendations')
   @Roles('manager', 'content', 'veterinarian')
+  @Perm('training.edit') // v0.2.0 ДОБАВЛЕНО
   async addRec(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string, @Body() b: { title: string; body: string; notify?: boolean }) {
     if (!b.title || !b.body) throw new BadRequestException({ code: 'rec.required', message: 'Заголовок и текст обязательны' });
     const admin = await this.prisma.adminUser.findUnique({ where: { id: a.sub } });
     const rec = await this.prisma.trainingRecommendation.create({ data: { petId: id, title: b.title, body: b.body, authorAdminId: a.sub, authorName: admin?.fullName } });
     if (b.notify) {
       const pet = await this.prisma.pet.findUniqueOrThrow({ where: { id } });
-      await this.push.notifyUser(pet.ownerUserId, 'training', 'Новая рекомендация по дрессировке', 'Кинолог добавил рекомендацию в план обучения', { deeplink: `hwp://training/${id}`, channelId: 'training' });
+      // v0.2.0 ИЗМЕНЕНО: у питомца может не быть владельца (приют) — тогда уведомлять некого, рекомендация сохраняется без push
+      if (pet.ownerUserId) await this.push.notifyUser(pet.ownerUserId, 'training', 'Новая рекомендация по дрессировке', 'Кинолог добавил рекомендацию в план обучения', { deeplink: `hwp://training/${id}`, channelId: 'training' });
     }
     await this.audit.admin(a, 'training.recommendation_add', 'pet', id, { title: b.title });
     return rec;
@@ -233,6 +257,7 @@ export class AdminUsersController {
 
   @Patch('pets/:id/recommendations/:rid')
   @Roles('manager', 'content', 'veterinarian')
+  @Perm('training.edit') // v0.2.0 ДОБАВЛЕНО
   async updRec(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string, @Param('rid', UUID) rid: string, @Body() b: { title?: string; body?: string; isActive?: boolean }) {
     const rec = await this.prisma.trainingRecommendation.update({ where: { id: rid }, data: { title: b.title, body: b.body, isActive: b.isActive } });
     await this.audit.admin(a, 'training.recommendation_update', 'pet', id, b);
