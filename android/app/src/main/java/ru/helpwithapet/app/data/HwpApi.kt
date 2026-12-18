@@ -14,6 +14,8 @@ import retrofit2.http.Query
  * При изменении API на сервере синхронизируйте этот интерфейс и Models.kt.
  * v0.2.0 (этап 4.1): добавлены trust / trustedLogin / untrust («доверенное устройство», backend: auth-trust.controller.ts).
  * v0.2.0 (этап 4.2): добавлены legalCurrent / consentsRequired / acceptConsents (версионные соглашения, backend: legal.controller.ts; DTO — LegalModels.kt).
+ * v0.2.0 (этап 4.3): добавлены contacts / setPhone / addContact / updateContact / deleteContact (me-contacts.controller.ts)
+ *   и tickets / ticket / createTicket / editTicket / archiveTicket (me-support.controller.ts); DTO — ProfileModels.kt. Старый support() оставлен.
  */
 interface HwpApi {
     // --- auth (без токена)
@@ -56,6 +58,20 @@ interface HwpApi {
     @POST("me/symptom-check") suspend fun symptomCheck(@Body b: SymptomCheckReq): SymptomResult
     @POST("me/support") suspend fun support(@Body b: SupportReq): JsonObject
     @POST("me/delete") suspend fun requestDeletion(@Body b: DeleteReq): JsonObject
+
+    // --- контакты пользователя (основной телефон + блок контактов)
+    @GET("me/contacts") suspend fun contacts(): ContactsResp
+    @PATCH("me/phone") suspend fun setPhone(@Body b: PhoneReq): JsonObject
+    @POST("me/contacts") suspend fun addContact(@Body b: ContactReq): UserContactDto
+    @PATCH("me/contacts/{id}") suspend fun updateContact(@Path("id") id: String, @Body b: ContactReq): UserContactDto
+    @DELETE("me/contacts/{id}") suspend fun deleteContact(@Path("id") id: String): JsonObject
+
+    // --- обращения в поддержку: список (активные / архив), история, создание, правка, архив
+    @GET("me/support-tickets") suspend fun tickets(@Query("archived") archived: Boolean): List<TicketDto>
+    @GET("me/support-tickets/{id}") suspend fun ticket(@Path("id") id: String): TicketDetail
+    @POST("me/support-tickets") suspend fun createTicket(@Body b: TicketCreate): TicketDto
+    @PATCH("me/support-tickets/{id}") suspend fun editTicket(@Path("id") id: String, @Body b: TicketEdit): TicketDto
+    @POST("me/support-tickets/{id}/archive") suspend fun archiveTicket(@Path("id") id: String, @Body b: ArchiveReq): TicketDto
 
     // --- питомцы
     @GET("pets") suspend fun pets(): List<Pet>

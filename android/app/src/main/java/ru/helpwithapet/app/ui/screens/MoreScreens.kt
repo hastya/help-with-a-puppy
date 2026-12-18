@@ -85,6 +85,8 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
  * M-80 Настройки: профиль, тема, тихие часы, согласия, каналы уведомлений, сервер, выход, удаление аккаунта.
  * v0.2.0 (этап 4.1): кнопка «Выйти» и удаление аккаунта сбрасывают «доверенное устройство» (на сервере и локально),
  * чтобы следующий вход на этом устройстве снова требовал код из письма.
+ * v0.2.0 (этап 4.3): под карточкой «Профиль» добавлена карточка «Контакты» (ContactsCard.kt); прежний SupportScreen перенесён
+ * в SupportScreens.kt (список, архив, история, правка).
  */
 @Composable
 fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
@@ -103,6 +105,7 @@ fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
     Scaffold(topBar = { TopBar("Настройки") }) { p ->
         Column(Modifier.padding(p).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             me.data?.let { m -> SectionCard("Профиль") { KV("Имя", m.displayName ?: m.firstName); KV("E-mail", m.email); Text("Изменить ФИО и регион можно в веб-кабинете", style = MaterialTheme.typography.bodySmall) } }
+            ContactsCard()
             SectionCard("Оформление") {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("system" to "Как в системе", "light" to "Светлая", "dark" to "Тёмная").forEach { (k, v) -> FilterChip(app.prefs.themeMode == k, { onTheme(k); patch("theme", k) }, { Text(v) }) }
@@ -124,7 +127,7 @@ fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
                 }
             }
             SectionCard("Помощь") {
-                TextButton(onClick = { nav.navigate(Routes.SUPPORT) }) { Text("Написать в поддержку") }
+                TextButton(onClick = { nav.navigate(Routes.SUPPORT) }) { Text("Обращения в поддержку") }
                 TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.prefs.serverUrl.removeSuffix("api/v1/") + "privacy"))) }) { Text("Политика конфиденциальности") }
                 Text("Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.STORE}) · сервер ${app.prefs.serverUrl.removeSuffix("api/v1/")}", style = MaterialTheme.typography.bodySmall)
             }
@@ -184,26 +187,6 @@ fun NotificationsScreen(onBack: () -> Unit) {
                     }
                 }
             }
-        }
-    }
-}
-
-/** M-86 Обращение в поддержку (ответ сотрудника придёт уведомлением) */
-@Composable
-fun SupportScreen(onBack: () -> Unit) {
-    val app = HwpApp.instance
-    var subject by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf("") }
-    var done by remember { mutableStateOf(false) }
-    var err by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    Scaffold(topBar = { TopBar("Поддержка", onBack) }) { p ->
-        Column(Modifier.padding(p).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (done) { Text("Спасибо, обращение отправлено. Ответ придёт в центр уведомлений."); return@Column }
-            OutlinedTextField(subject, { subject = it }, label = { Text("Тема") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(msg, { msg = it }, label = { Text("Сообщение") }, minLines = 5, modifier = Modifier.fillMaxWidth())
-            err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(enabled = subject.isNotBlank() && msg.length >= 5, onClick = { scope.launch { try { app.api.support(SupportReq(subject, msg)); done = true } catch (e: Exception) { err = e.userMessage() } } }, modifier = Modifier.fillMaxWidth()) { Text("Отправить") }
         }
     }
 }
