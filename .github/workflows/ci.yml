@@ -3,6 +3,7 @@
 # чтобы ошибки были видны без открытия Actions. Шаги backend/android объединены в один с записью вывода в $RUNNER_TEMP/ci.log.
 name: CI
 on:
+  workflow_dispatch:
   push: { branches: [main, "feature/**"] }
   pull_request:
 permissions:
