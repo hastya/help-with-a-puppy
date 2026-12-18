@@ -10,11 +10,23 @@ import { Confirm, Empty, ErrorBox, Loading, MED_DISCLAIMER, PageHeader, StatusCh
 import { WeightChart } from '@/components/WeightChart';
 import { SIZE_RU, STAGE_RU, ageRu, api, download, fmtDate, fmtDateTime } from '@/lib/api';
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import GalleryPage from './gallery/page';
+import NutritionPlanPage from './nutrition-plan/page';
+import TrainingPlanPage from './training-plan/page';
+import TrainingSessionsPage from './training-sessions/page';
 
 /**
  * U-08…U-12 Карточка питомца с вкладками: Обзор / Вес / Прививки / Лекарства / Питание / Дрессировка / Документы / Отчёт.
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 3.4b, объединение вкладок):
+ *  - ДОБАВЛЕНЫ вкладки: «Журнал занятий» (sessions), «Навыки и план» (skills), «Кормления» (feeding), «Галерея» (gallery).
+ *    Содержимое — страницы из папок gallery, training-sessions, training-plan, nutrition-plan этого маршрута: они импортируются как компоненты
+ *    (они берут id из useParams, поэтому работают внутри вкладки без изменений). Пути этих страниц перенаправляются на
+ *    /pets/:id?tab=… в next.config.mjs, а layout.tsx маршрута больше не рисует отдельную полосу.
+ *  - Вкладка «Дрессировка» (TrainingTab) и новые разделы по занятиям частично пересекаются — объединить их можно отдельным шагом.
+ *  - Остальное без изменений.
  */
-const TABS = [['overview', 'Обзор'], ['weight', 'Вес'], ['vaccinations', 'Прививки'], ['meds', 'Лекарства'], ['nutrition', 'Питание'], ['training', 'Дрессировка'], ['documents', 'Документы'], ['report', 'Отчёт']];
+const TABS = [['overview', 'Обзор'], ['weight', 'Вес'], ['vaccinations', 'Прививки'], ['meds', 'Лекарства'], ['nutrition', 'Питание'], ['training', 'Дрессировка'], ['sessions', 'Журнал занятий'], ['skills', 'Навыки и план'], ['feeding', 'Кормления'], ['gallery', 'Галерея'], ['documents', 'Документы'], ['report', 'Отчёт']];
 
 export default function PetPage() {
   return <Suspense fallback={<Loading />}><PetPageInner /></Suspense>;
@@ -57,6 +69,10 @@ function PetPageInner() {
       {tab === 'meds' && <MedsTab id={id} />}
       {tab === 'nutrition' && <NutritionTab id={id} p={p} />}
       {tab === 'training' && <TrainingTab id={id} />}
+      {tab === 'sessions' && <TrainingSessionsPage />}
+      {tab === 'skills' && <TrainingPlanPage />}
+      {tab === 'feeding' && <NutritionPlanPage />}
+      {tab === 'gallery' && <GalleryPage />}
       {tab === 'documents' && <DocsTab id={id} />}
       {tab === 'report' && <ReportTab id={id} />}
 
