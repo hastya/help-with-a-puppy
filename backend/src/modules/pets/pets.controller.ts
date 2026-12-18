@@ -13,6 +13,12 @@ const UUID = new ParseUUIDPipe();
 /**
  * REST API питомцев для мобильного приложения и личного кабинета (/api/v1/pets/...).
  * Все методы требуют access-токен пользователя и проверяют доступ к питомцу (assertAccess).
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 2.10, «Питание»):
+ *  - ИЗМЕНЕНО: GET :id/nutrition — в ответ добавлены пункты активного плана (plan.items), а отменённые кормления (FeedingLog.cancelledAt) не попадают в feedingsToday.
+ *  - ИЗМЕНЕНО: POST :id/nutrition/calc с save = true не затирает активный РУЧНОЙ план (manualOverride): возвращается ошибка nutrition.manual_plan;
+ *    чтобы сохранить автоматический расчёт, ручной план нужно снять (DELETE /pets/:id/nutrition/plan, см. NutritionController).
+ *  - Остальное без изменений. Тренировки (отмена занятий, файлы, свои навыки) и питание (план из пунктов, отмена кормлений) вынесены в TrainingController и NutritionController.
  */
 @ApiTags('pets')
 @ApiBearerAuth()
@@ -213,15 +219,23 @@ export class PetsController {
   async nutrition(@CurrentUser() u: UserPrincipal, @Param('id', UUID) id: string) {
     await this.pets.assertAccess(u.sub, id);
     const plan = await this.prisma.nutritionPlan.findFirst({ where: { petId: id, isActive: true }, include: { foodProduct: true } });
+    // v0.2.0 ДОБАВЛЕНО (2.10): пункты активного плана
+    const items = plan ? await this.prisma.nutritionPlanItem.findMany({ where: { planId: plan.id }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }) : [];
     const calcNow = await this.pets.nutritionCalc(id, { foodProductId: plan?.foodProductId ?? undefined, kcalPer100g: plan?.customKcalPer100g ? Number(plan.customKcalPer100g) : undefined, goal: (plan?.goal as any) ?? 'maintain' });
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    const feedingsToday = await this.prisma.feedingLog.findMany({ where: { petId: id, fedAt: { gte: today } }, orderBy: { fedAt: 'asc' } });
-    return { plan, calc: calcNow, feedingsToday };
+    // v0.2.0 ИЗМЕНЕНО (2.10): отменённые кормления не показываются
+    const feedingsToday = await this.prisma.feedingLog.findMany({ where: { petId: id, fedAt: { gte: today }, cancelledAt: null }, orderBy: { fedAt: 'asc' } });
+    return { plan: plan ? { ...plan, items } : null, calc: calcNow, feedingsToday };
   }
 
   @Post(':id/nutrition/calc')
   async nutritionCalc(@CurrentUser() u: UserPrincipal, @Param('id', UUID) id: string, @Body() b: { foodProductId?: string; kcalPer100g?: number; goal?: 'maintain' | 'lose' | 'gain'; save?: boolean }) {
     await this.pets.assertAccess(u.sub, id, !!b.save);
+    if (b.save) {
+      // v0.2.0 ДОБАВЛЕНО (2.10): автоматический расчёт не должен молча затирать ручной план
+      const manual = await this.prisma.nutritionPlan.findFirst({ where: { petId: id, isActive: true, manualOverride: true } });
+      if (manual) throw new BadRequestException({ code: 'nutrition.manual_plan', message: 'Активен ручной план питания. Снимите его (DELETE /pets/:id/nutrition/plan), чтобы сохранить автоматический расчёт' });
+    }
     return this.pets.nutritionCalc(id, b);
   }
 

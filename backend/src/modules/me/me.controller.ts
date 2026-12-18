@@ -14,9 +14,10 @@ const UUID = new ParseUUIDPipe();
  * Профиль и данные текущего пользователя (/api/v1/me/...): онбординг, настройки, согласия,
  * сессии, push-токены, центр уведомлений, экран «Сегодня», расходы, «Моя клиника», симптом-чекер.
  *
- * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 2.7):
- *  - ДОБАВЛЕНО: зависимость SignedUrlService. В БД аватары хранятся как ключи файлов, поэтому профиль (profileView: поле avatarUrl)
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этапы 2.7 и 2.10):
+ *  - ДОБАВЛЕНО (2.7): зависимость SignedUrlService. В БД аватары хранятся как ключи файлов, поэтому профиль (profileView: поле avatarUrl)
  *    и экран «Сегодня» (pet.avatarUrl) теперь отдают подписанные ссылки (стабильные в течение часа — см. signed-url.service.ts).
+ *  - ИЗМЕНЕНО (2.10): today() — отменённые кормления (FeedingLog.cancelledAt) не входят в счётчик feeding.done.
  *  - Остальное без изменений.
  */
 @ApiTags('me')
@@ -176,7 +177,7 @@ export class MeController {
       const [meds, vacc, feedings, lastWeight, plan] = await Promise.all([
         this.prisma.medAdministration.findMany({ where: { petId: p.id, scheduledAt: { gte: start, lt: end } }, include: { course: { include: { medication: true } } }, orderBy: { scheduledAt: 'asc' } }),
         this.prisma.petVaccination.findMany({ where: { petId: p.id, status: { in: ['planned', 'overdue'] }, plannedDate: { lt: week } }, orderBy: { plannedDate: 'asc' } }),
-        this.prisma.feedingLog.count({ where: { petId: p.id, fedAt: { gte: start } } }),
+        this.prisma.feedingLog.count({ where: { petId: p.id, fedAt: { gte: start }, cancelledAt: null } }), // v0.2.0 ИЗМЕНЕНО (2.10): без отменённых
         this.prisma.petWeightLog.findFirst({ where: { petId: p.id }, orderBy: { measuredAt: 'desc' } }),
         this.prisma.nutritionPlan.findFirst({ where: { petId: p.id, isActive: true } }),
       ]);
