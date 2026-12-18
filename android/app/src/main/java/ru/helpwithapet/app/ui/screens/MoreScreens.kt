@@ -81,7 +81,11 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
     Card(modifier) { Column(Modifier.padding(12.dp)) { Text(label, style = MaterialTheme.typography.bodySmall); Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
 }
 
-/** M-80 Настройки: профиль, тема, тихие часы, согласия, каналы уведомлений, сервер, выход, удаление аккаунта */
+/**
+ * M-80 Настройки: профиль, тема, тихие часы, согласия, каналы уведомлений, сервер, выход, удаление аккаунта.
+ * v0.2.0 (этап 4.1): кнопка «Выйти» и удаление аккаунта сбрасывают «доверенное устройство» (на сервере и локально),
+ * чтобы следующий вход на этом устройстве снова требовал код из письма.
+ */
 @Composable
 fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
     val app = HwpApp.instance
@@ -130,8 +134,9 @@ fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
     }
     if (confirmLogout) Confirm("Выйти из аккаунта?", "Напоминания на этом устройстве будут отключены.", "Выйти", { confirmLogout = false }) {
         scope.launch {
+            runCatching { app.prefs.trustToken?.let { app.api.untrust(it.substringBefore('.')) } }
             runCatching { app.prefs.refreshToken?.let { app.api.logout(RefreshReq(it)) } }
-            PollWorker.cancel(ctx); app.prefs.clearSession(); app.loggedOut.value++
+            PollWorker.cancel(ctx); app.prefs.clearTrust(); app.prefs.clearSession(); app.loggedOut.value++
         }
     }
     if (delete) {
@@ -146,7 +151,7 @@ fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
         }, confirmButton = {
             Button(colors = ButtonDefaults.buttonColors(containerColor = Danger), onClick = {
                 scope.launch {
-                    try { app.api.requestDeletion(DeleteReq(word.trim())); PollWorker.cancel(ctx); app.prefs.clearSession(); app.loggedOut.value++ } catch (e: Exception) { err = e.userMessage() }
+                    try { app.api.requestDeletion(DeleteReq(word.trim())); PollWorker.cancel(ctx); app.prefs.clearTrust(); app.prefs.clearSession(); app.loggedOut.value++ } catch (e: Exception) { err = e.userMessage() }
                 }
             }) { Text("Удалить") }
         }, dismissButton = { TextButton(onClick = { delete = false }) { Text("Отмена") } })
