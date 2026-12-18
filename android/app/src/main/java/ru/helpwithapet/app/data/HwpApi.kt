@@ -6,6 +6,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -16,6 +17,8 @@ import retrofit2.http.Query
  * v0.2.0 (этап 4.2): добавлены legalCurrent / consentsRequired / acceptConsents (версионные соглашения, backend: legal.controller.ts; DTO — LegalModels.kt).
  * v0.2.0 (этап 4.3): добавлены contacts / setPhone / addContact / updateContact / deleteContact (me-contacts.controller.ts)
  *   и tickets / ticket / createTicket / editTicket / archiveTicket (me-support.controller.ts); DTO — ProfileModels.kt. Старый support() оставлен.
+ * v0.2.0 (этап 4.4): добавлены nutritionDicts / nutritionPlan / saveNutritionPlan / deleteNutritionPlan / feedings / cancelFeeding
+ *   (nutrition.controller.ts); DTO — NutritionModels.kt. Старые nutrition(), nutritionCalc(), feeding() оставлены.
  */
 interface HwpApi {
     // --- auth (без токена)
@@ -90,6 +93,15 @@ interface HwpApi {
     @GET("pets/{id}/nutrition") suspend fun nutrition(@Path("id") id: String): Nutrition
     @POST("pets/{id}/nutrition/calc") suspend fun nutritionCalc(@Path("id") id: String, @Body b: NutritionCalcReq): NutritionCalc
     @POST("pets/{id}/feedings") suspend fun feeding(@Path("id") id: String, @Body b: FeedingReq): JsonObject
+
+    // --- питание (этап 4.4): справочники, ручной план, журнал кормлений, отмена кормления
+    @GET("nutrition/dictionaries") suspend fun nutritionDicts(): NutritionDicts
+    @GET("pets/{id}/nutrition/plan") suspend fun nutritionPlan(@Path("id") id: String): NutritionPlanResp
+    @PUT("pets/{id}/nutrition/plan") suspend fun saveNutritionPlan(@Path("id") id: String, @Body b: PlanReq): NutritionPlanResp
+    @DELETE("pets/{id}/nutrition/plan") suspend fun deleteNutritionPlan(@Path("id") id: String): JsonObject
+    @GET("pets/{id}/feedings") suspend fun feedings(@Path("id") id: String, @Query("from") from: String? = null, @Query("to") to: String? = null): List<FeedingEntry>
+    @POST("pets/{id}/feedings/{fid}/cancel") suspend fun cancelFeeding(@Path("id") id: String, @Path("fid") fid: String): JsonObject
+
     @GET("pets/{id}/training") suspend fun training(@Path("id") id: String): Training
     @POST("pets/{id}/training/rebuild") suspend fun rebuildTraining(@Path("id") id: String): Training
     @POST("pets/{id}/training/sessions") suspend fun logSession(@Path("id") id: String, @Body b: SessionReq): JsonObject

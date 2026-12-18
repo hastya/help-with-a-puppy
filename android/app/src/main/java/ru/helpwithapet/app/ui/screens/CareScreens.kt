@@ -1,5 +1,6 @@
 package ru.helpwithapet.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,7 +19,11 @@ import ru.helpwithapet.app.data.*
 import ru.helpwithapet.app.ui.components.*
 import java.util.UUID
 
-/** M-40 Питание: калькулятор RER/MER, выбор корма из справочника (608 позиций) → граммы в сутки и на кормление */
+/**
+ * M-40 Питание: калькулятор RER/MER, выбор корма из справочника (608 позиций) → граммы в сутки и на кормление.
+ * v0.2.0 (этап 4.4): добавлена карточка «Рацион и журнал» с кнопками «Мой план питания» и «Журнал кормлений»
+ * (экраны в NutritionPlanScreens.kt, открываются внутри этого экрана, «Назад» возвращает к калькулятору). Остальное без изменений.
+ */
 @Composable
 fun NutritionScreen(petId: String, onBack: () -> Unit) {
     val app = HwpApp.instance
@@ -29,12 +34,22 @@ fun NutritionScreen(petId: String, onBack: () -> Unit) {
     var goal by remember { mutableStateOf("maintain") }
     var result by remember { mutableStateOf<NutritionCalc?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
+    var sub by remember { mutableStateOf<String?>(null) }
     val foods = rememberLoad(q) { if (q.length >= 2) app.api.foods(q) else emptyList() }
     val scope = rememberCoroutineScope()
+    BackHandler(sub != null) { sub = null }
+    if (sub == "plan") { NutritionPlanScreen(petId) { sub = null; n.reload() }; return }
+    if (sub == "log") { FeedingLogScreen(petId) { sub = null; n.reload() }; return }
     Scaffold(topBar = { TopBar("Питание", onBack) }) { p ->
         LoadBox(n) { data ->
             val c = result ?: data.calc
             Column(Modifier.padding(p).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionCard("Рацион и журнал") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { sub = "plan" }) { Text("Мой план питания") }
+                        OutlinedButton(onClick = { sub = "log" }) { Text("Журнал кормлений") }
+                    }
+                }
                 SectionCard("Суточная потребность") {
                     KV("Энергия покоя (RER)", c.rerKcal?.let { "${it.toInt()} ккал" })
                     KV("Суточная норма (MER)", c.merKcal?.let { "${it.toInt()} ккал" })
