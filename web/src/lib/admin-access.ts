@@ -13,8 +13,11 @@
  * Раздел виден, если подходит роль ИЛИ право из поля perms маршрута. Права сравниваются функцией hasPerm: «*» — всё, «раздел.*» — всё в разделе.
  * Права указаны только у разделов, где бэкенд проверяет @Perm (users, pets, calc); остальные разделы пока открываются только по ролям
  * (support, campaigns, analytics, audit, team) — там на бэкенде стоит только @Roles.
+ *
+ * [4.2] ДОБАВЛЕН раздел legal («Соглашения», /admin/legal): читают manager, support, analyst или право legal.read; правят manager или право legal.edit
+ * (как в admin-legal.controller.ts; superadmin видит всё).
  */
-export type AdminRouteId = 'dashboard' | 'analytics' | 'users' | 'pets' | 'support' | 'campaigns' | 'dictionaries' | 'calc' | 'team' | 'audit' | 'profile';
+export type AdminRouteId = 'dashboard' | 'analytics' | 'users' | 'pets' | 'support' | 'campaigns' | 'dictionaries' | 'calc' | 'legal' | 'team' | 'audit' | 'profile';
 
 export interface AdminRoute { id: AdminRouteId; href: string; label: string; group: string; roles: string[]; perms?: string[] }
 
@@ -27,6 +30,7 @@ export const ADMIN_ROUTES: AdminRoute[] = [
   { id: 'campaigns', href: '/admin/campaigns', label: 'Push-рассылки', group: 'Уведомления', roles: ['manager', 'content', 'analyst'] },
   { id: 'dictionaries', href: '/admin/dictionaries', label: 'Справочники', group: 'Справочники', roles: [] },
   { id: 'calc', href: '/admin/calc/weight', label: 'Расчёт веса', group: 'Расчёты', roles: ['veterinarian', 'manager', 'support', 'analyst'], perms: ['calc.read', 'calc.edit'] },
+  { id: 'legal', href: '/admin/legal', label: 'Соглашения', group: 'Система', roles: ['manager', 'support', 'analyst'], perms: ['legal.read', 'legal.edit'] },
   { id: 'team', href: '/admin/team', label: 'Команда и роли', group: 'Система', roles: ['superadmin'] },
   { id: 'audit', href: '/admin/audit', label: 'Журнал аудита', group: 'Система', roles: ['manager'] },
   { id: 'profile', href: '/admin/profile', label: 'Мой профиль', group: 'Система', roles: [] },
