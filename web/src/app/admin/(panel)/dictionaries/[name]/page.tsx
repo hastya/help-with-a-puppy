@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { OrgFaviconsPanel } from '@/components/admin/OrgFaviconsPanel';
+import { VideoAccountDialog } from '@/components/admin/VideoAccountDialog';
 import { Confirm, ErrorBox, Loading, PageHeader } from '@/components/ui';
 import { hasPerm } from '@/lib/admin-access';
 import { api, fmtDate } from '@/lib/api';
@@ -34,6 +35,10 @@ const MONTH_DAY = (v: any) => (/^\d{2}-\d{2}$/.test(String(v)) ? `${String(v).sl
  * [3.3d-1] ДОБАВЛЕНО: в справочнике «Организация и контакты» (org-profile) над таблицей показывается панель загрузки фавикона и иконки приложения
  *  (components/admin/OrgFaviconsPanel.tsx), а текстовые поля faviconWebUrl / faviconAppUrl скрыты из формы: в них хранится ключ загруженного файла,
  *  и сохранение формы не должно его затирать.
+ *
+ * [3.3d-2] ДОБАВЛЕНО: в справочнике «Аккаунты Rutube / VK» (video-accounts) в каждой строке — кнопка «Подключение и видео»
+ *  (components/admin/VideoAccountDialog.tsx: подключение, список видео аккаунта, добавление выбранных в «Видео»). Поле «Статус» скрыто из формы:
+ *  оно меняется только подключением и отключением, иначе аккаунт можно было бы «подключить» вручную без токена.
  */
 export default function Dictionary() {
   const { name } = useParams<{ name: string }>();
@@ -57,11 +62,13 @@ export default function Dictionary() {
   const guides = useQuery({ queryKey: ['field-guides'], staleTime: 300_000, queryFn: () => api<any>('/admin/dictionaries/field-guides?pageSize=200').then((r) => r.items as any[]).catch(() => [] as any[]) });
   const [edit, setEdit] = useState<any>(null);
   const [rm, setRm] = useState<any>(null);
+  const [acc, setAcc] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
   if (meta.isLoading || !def) return <Loading />;
   const idField = def.idField ?? 'id';
   const cols = def.fields.filter((f: any) => f.list);
-  const hidden: string[] = def.name === 'org-profile' ? ['faviconWebUrl', 'faviconAppUrl'] : [];
+  const isAccounts = def.name === 'video-accounts';
+  const hidden: string[] = def.name === 'org-profile' ? ['faviconWebUrl', 'faviconAppUrl'] : isAccounts ? ['status'] : [];
   const formFields = def.fields.filter((f: any) => !hidden.includes(f.name));
   const roles: string[] = me.data?.roles ?? [];
   const myPerms: string[] = me.data?.perms ?? [];
@@ -112,16 +119,18 @@ export default function Dictionary() {
       <TextField label="Поиск" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (setS(q), setPage(0))} sx={{ mb: 2, maxWidth: 420 }} />
       {list.isLoading ? <Loading /> : list.error ? <ErrorBox error={list.error} /> : (
         <Card sx={{ overflowX: 'auto' }}>
-          <Table size="small"><TableHead><TableRow>{cols.map((c: any) => <TableCell key={c.name}>{c.label}</TableCell>)}<TableCell /></TableRow></TableHead>
+          <Table size="small"><TableHead><TableRow>{cols.map((c: any) => <TableCell key={c.name}>{c.label}</TableCell>)}{isAccounts && <TableCell />}<TableCell /></TableRow></TableHead>
             <TableBody>{list.data.items.map((r: any) => (
               <TableRow key={r[idField]} hover sx={{ cursor: 'pointer' }} onClick={() => setEdit({ __id: r[idField], values: toForm(r) })}>
                 {cols.map((c: any) => <TableCell key={c.name}>{show(c, r[c.name])}</TableCell>)}
+                {isAccounts && <TableCell align="right"><Button size="small" onClick={(e) => { e.stopPropagation(); setAcc(r); }}>Подключение и видео</Button></TableCell>}
                 <TableCell align="right"><IconButton size="small" aria-label="Удалить" onClick={(e) => { e.stopPropagation(); setRm(r); }}><DeleteIcon fontSize="small" /></IconButton></TableCell>
               </TableRow>
             ))}</TableBody></Table>
           <TablePagination component="div" count={list.data.total} page={page} rowsPerPage={list.data.pageSize} rowsPerPageOptions={[]} onPageChange={(_, p) => setPage(p)} labelDisplayedRows={({ from, to, count }) => `${from}–${to} из ${count}`} />
         </Card>
       )}
+      {acc && <VideoAccountDialog key={acc[idField]} account={acc} onClose={() => setAcc(null)} onChanged={() => qc.invalidateQueries({ queryKey: ['dict', name] })} />}
       <Dialog open={!!edit} onClose={() => setEdit(null)} fullWidth maxWidth="md">
         <DialogTitle>{edit?.__id !== undefined ? 'Редактирование' : 'Новая запись'} — {def.title}</DialogTitle>
         <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
