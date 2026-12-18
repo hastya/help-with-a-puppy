@@ -9,12 +9,14 @@ import SupportAgentIcon from '@mui/icons-material/SupportAgentOutlined';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
+import { LegalGate } from '@/components/LegalGate';
 import { Shell } from '@/components/Shell';
 import { api, tokens } from '@/lib/api';
 
 /**
  * Личный кабинет пользователя (my.helpwithapet.ru). Требует входа; без онбординга — редирект на /onboarding.
- * [v0.2.0, этап 3.4c-1] ДОБАВЛЕНО: пункт меню «Поддержка» (страница support/page.tsx). Остальное без изменений.
+ * [v0.2.0, этап 3.4c-1] ДОБАВЛЕНО: пункт меню «Поддержка» (страница support/page.tsx).
+ * [v0.2.0, этап 4.2] ДОБАВЛЕНО: обёртка LegalGate — повторное подтверждение новых версий соглашений. Остальное без изменений.
  */
 export default function CabinetLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -40,7 +42,7 @@ export default function CabinetLayout({ children }: { children: ReactNode }) {
       { href: '/support', label: 'Поддержка', icon: <SupportAgentIcon /> },
       { href: '/settings', label: 'Настройки', icon: <SettingsIcon /> },
     ]}>
-      {children}
+      <LegalGate onLogout={logout}>{children}</LegalGate>
     </Shell>
   );
 }
