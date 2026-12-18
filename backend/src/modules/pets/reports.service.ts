@@ -10,9 +10,10 @@ import { WeightParamsService } from './weight-params.service'; // v0.2.0 ДОБ�
  * TODO (prod): таблица daily_pet_metrics с инкрементальным пересчётом + ночной rebuild за 30 дней,
  * чтобы TTI отчётности был ≤2 с при 5 годах данных.
  *
- * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 2.6):
- *  - ИЗМЕНЕНО: weightSeries() — зона веса (ожирение / избыточный вес / недобор) считается по параметрам из БД (WeightParamsService), а не по зашитым порогам
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этапы 2.6 и 2.9):
+ *  - ИЗМЕНЕНО (2.6): weightSeries() — зона веса (ожирение / избыточный вес / недобор) считается по параметрам из БД (WeightParamsService), а не по зашитым порогам
  *    calc.weightZone(). Раньше правка порогов в админке не влияла на отчёты и инсайты W01–W03. Формат ответа прежний.
+ *  - ИЗМЕНЕНО (2.9): csv() — отменённые занятия (TrainingSession.status = cancelled) в выгрузку не попадают.
  */
 @Injectable()
 export class ReportsService {
@@ -105,7 +106,7 @@ export class ReportsService {
       this.prisma.pet.findUniqueOrThrow({ where: { id: petId }, include: { breed: true } }),
       this.prisma.petWeightLog.findMany({ where: { petId }, orderBy: { measuredAt: 'asc' } }),
       this.prisma.petVaccination.findMany({ where: { petId }, orderBy: { plannedDate: 'asc' } }),
-      this.prisma.trainingSession.findMany({ where: { petId }, orderBy: { startedAt: 'asc' } }),
+      this.prisma.trainingSession.findMany({ where: { petId, status: { not: 'cancelled' } }, orderBy: { startedAt: 'asc' } }), // v0.2.0 ИЗМЕНЕНО (2.9)
     ]);
     const rows = [['Раздел', 'Дата', 'Показатель', 'Значение', 'Примечание']];
     rows.push(['Питомец', pet.birthDate.toISOString().slice(0, 10), pet.name, pet.breed.nameRu, pet.lifeStage]);

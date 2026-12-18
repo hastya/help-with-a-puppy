@@ -25,6 +25,8 @@ import { UserAvatarsController } from './modules/me/user-avatars.controller'; //
 import { PetsController } from './modules/pets/pets.controller';
 import { PetsService } from './modules/pets/pets.service';
 import { ReportsService } from './modules/pets/reports.service';
+import { TrainingController } from './modules/pets/training.controller'; // v0.2.0 ДОБАВЛЕНО (2.9)
+import { TrainingService } from './modules/pets/training.service'; // v0.2.0 ДОБАВЛЕНО (2.9)
 import { WeightParamsService } from './modules/pets/weight-params.service'; // v0.2.0 ДОБАВЛЕНО
 import { PushModule } from './modules/push/push.module';
 import { FilesController } from './modules/storage/files.controller'; // v0.2.0 ДОБАВЛЕНО
@@ -54,8 +56,9 @@ const redis = new URL(env.redisUrl);
  *  modules/  — фичи: auth, me, pets, catalog, push, admin, jobs
  *
  * v0.2.0 ИЗМЕНЕНО: в controllers добавлены AdminUsersV020Controller (этап 2.2), AdminWeightController (этап 2.4: расчёт веса для админа),
- * AdminFilesController и FilesController (этап 2.5: загрузка и отдача файлов), UserAvatarsController (этап 2.8: аватары от пользователя);
- * в providers добавлены WeightParamsService (параметры расчёта веса из БД; нужен PetsService), ImageService, SignedUrlService, StorageSweeperService (этап 2.5).
+ * AdminFilesController и FilesController (этап 2.5: загрузка и отдача файлов), UserAvatarsController (этап 2.8: аватары от пользователя),
+ * TrainingController (этап 2.9: отмена занятий, файлы занятий, свои навыки);
+ * в providers добавлены WeightParamsService (параметры расчёта веса из БД; нужен PetsService), ImageService, SignedUrlService, StorageSweeperService (этап 2.5), TrainingService (этап 2.9).
  * Остальное без изменений.
  */
 @Module({
@@ -69,7 +72,7 @@ const redis = new URL(env.redisUrl);
     }),
     PushModule,
   ],
-  controllers: [HealthController, AuthController, MeController, UserAvatarsController, PetsController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminWeightController, AdminFilesController, FilesController, AdminDictionariesController, AdminMiscController],
-  providers: [AuthService, WeightParamsService, PetsService, ReportsService, JobsService, ImageService, SignedUrlService, StorageSweeperService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [HealthController, AuthController, MeController, UserAvatarsController, PetsController, TrainingController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminWeightController, AdminFilesController, FilesController, AdminDictionariesController, AdminMiscController],
+  providers: [AuthService, WeightParamsService, PetsService, ReportsService, TrainingService, JobsService, ImageService, SignedUrlService, StorageSweeperService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

@@ -35,13 +35,16 @@ const num = (d: Prisma.Decimal | null | undefined) => (d == null ? null : Number
  * Проверка владения выполняется на уровне сервиса (ТЗ §4.1) — метод assertAccess()
  * обязателен в каждом методе, принимающем petId от клиента (защита от IDOR).
  *
- * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этапы 2.4 и 2.7):
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этапы 2.4, 2.7 и 2.9):
  *  - ДОБАВЛЕНО (2.4): зависимость WeightParamsService (конструктор). Нормы веса (normP50) и статус веса (get) считаются по параметрам из БД,
  *    которые администратор редактирует в админке (раздел «Расчёт веса»). Значения по умолчанию совпадают с прежними константами pet-calc.ts.
  *  - ИЗМЕНЕНО (2.4): rebuildTrainingPlan() — у питомца может не быть владельца (Pet.owner необязателен): тогда опыт «none» и пустые цели.
  *  - ДОБАВЛЕНО (2.7): зависимость SignedUrlService. view() заменяет avatarUrl (в БД лежит ключ файла) на подписанную ссылку, которую
  *    приложение и web могут сразу использовать в <img>/Image. Ссылка стабильна в течение часа (удобно для кэша изображений).
  *    view() используется и в админке (список и карточка питомца) — там аватар тоже приходит ссылкой.
+ *  - ИЗМЕНЕНО (2.9): training() не учитывает отменённые занятия (status = cancelled) в суммарном времени и счётчике.
+ *  - ИЗМЕНЕНО (2.9): logTrainingSession() проверяет навык: он должен быть опубликован или быть своим навыком пользователя (Skill.createdByUserId).
+ *  - ИЗМЕНЕНО (2.9): rebuildTrainingPlan() переносит в новый план свои навыки пользователя (Skill.isCustom), добавленные в прежний активный план.
  *  - Остальное без изменений.
  */
 @Injectable()
@@ -258,15 +261,26 @@ export class PetsService {
       ageM, stage: pet.lifeStage as calc.LifeStage, experience, goals,
       energyLevel: pet.breed.energyLevel, trainability: pet.breed.trainability, skills, learnedSkillIds: learned.map((l) => l.skillId),
     });
+    // v0.2.0 ДОБАВЛЕНО (2.9): свои навыки пользователя из прежнего активного плана переносятся в новый
+    const prevPlan = await this.prisma.trainingPlan.findFirst({
+      where: { petId, status: 'active' }, orderBy: { createdAt: 'desc' },
+      include: { items: { where: { skill: { isCustom: true } } } },
+    });
     await this.prisma.trainingPlan.updateMany({ where: { petId, status: 'active' }, data: { status: 'replaced' } });
     const start = new Date();
-    return this.prisma.trainingPlan.create({
+    const created = await this.prisma.trainingPlan.create({
       data: {
         petId, goals, startDate: start, endDate: new Date(start.getTime() + plan.weeks * 7 * 86_400_000), dailyMinutes: plan.dailyMinutes,
         snapshotInputs: { ageM, stage: pet.lifeStage, experience, breed: pet.breed.slug },
         items: { create: plan.items },
       },
     });
+    if (prevPlan?.items.length) {
+      await this.prisma.trainingPlanItem.createMany({
+        data: prevPlan.items.map((i) => ({ planId: created.id, skillId: i.skillId, weekNumber: i.weekNumber, orderIndex: 1000 + i.orderIndex, targetReps: i.targetReps })),
+      });
+    }
+    return created;
   }
 
   async training(petId: string) {
@@ -276,7 +290,8 @@ export class PetsService {
     });
     const progress = await this.prisma.petSkillProgress.findMany({ where: { petId } });
     const pmap = new Map(progress.map((p) => [p.skillId, p]));
-    const sessions = await this.prisma.trainingSession.aggregate({ where: { petId }, _sum: { durationMin: true }, _count: true });
+    // v0.2.0 ИЗМЕНЕНО (2.9): отменённые занятия не входят в суммарное время и счётчик
+    const sessions = await this.prisma.trainingSession.aggregate({ where: { petId, status: { not: 'cancelled' } }, _sum: { durationMin: true }, _count: true });
     const recommendations = await this.prisma.trainingRecommendation.findMany({ where: { petId, isActive: true }, orderBy: { createdAt: 'desc' } });
     const items = (plan?.items ?? []).map((i) => ({ ...i, progress: pmap.get(i.skillId) ?? { status: 'not_started', successCount: 0, sessionsCount: 0 } }));
     const done = items.filter((i) => ['learned', 'mastered'].includes(i.progress.status)).length;
@@ -287,6 +302,11 @@ export class PetsService {
     if (dto.clientUuid) {
       const ex = await this.prisma.trainingSession.findUnique({ where: { clientUuid: dto.clientUuid } });
       if (ex) return ex; // идемпотентность offline-очереди
+    }
+    if (dto.skillId) {
+      // v0.2.0 ДОБАВЛЕНО (2.9): навык — опубликованный или свой
+      const sk = await this.prisma.skill.findFirst({ where: { id: dto.skillId, OR: [{ isPublished: true }, { createdByUserId: userId }] } });
+      if (!sk) throw new BadRequestException({ code: 'training.skill', message: 'Навык не найден' });
     }
     const s = await this.prisma.trainingSession.create({ data: { petId, skillId: dto.skillId, durationMin: dto.durationMin, successLevel: dto.successLevel ?? 3, mood: dto.mood, locationTag: dto.locationTag, note: dto.note, clientUuid: dto.clientUuid } });
     if (dto.skillId) {
