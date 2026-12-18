@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { Confirm, ErrorBox, Loading, PageHeader } from '@/components/ui';
+import { hasPerm } from '@/lib/admin-access';
 import { api, fmtDate } from '@/lib/api';
 import { parseVideoUrl, safeEmbed } from '@/lib/video';
 
@@ -23,8 +24,11 @@ const MONTH_DAY = (v: any) => (/^\d{2}-\d{2}$/.test(String(v)) ? `${String(v).sl
  *    превью плеера (только домены из lib/video.ts) и не даёт сохранить нераспознанную ссылку;
  *  - под полями формы показываются инструкции из справочника «Инструкции по полям»: запись с section = имя справочника (или его название)
  *    и fieldKey = имя поля; запись без fieldKey — справка по разделу вверху формы. Записи с requiredPermission показываются только
- *    суперадминистратору или сотруднику, у которого /admin/auth/me возвращает это право в массиве permissions; maxLength передаётся в поле;
+ *    суперадминистратору или сотруднику, у которого поле perms из /admin/auth/me содержит это право (с учётом масок «*» и «раздел.*», см. hasPerm в lib/admin-access.ts);
+ *    maxLength передаётся в поле;
  *  - в «Ролях сотрудников» поле «Права» — список с подсказками (включая маски «раздел.*» и dict.<справочник>.edit) с возможностью ввести своё значение.
+ *
+ * [3.3c-2] ИСПРАВЛЕНО: права сотрудника читаются из поля perms (раньше по ошибке из permissions, из-за чего инструкции с requiredPermission были скрыты у всех, кроме суперадмина).
  */
 export default function Dictionary() {
   const { name } = useParams<{ name: string }>();
@@ -53,8 +57,8 @@ export default function Dictionary() {
   const idField = def.idField ?? 'id';
   const cols = def.fields.filter((f: any) => f.list);
   const roles: string[] = me.data?.roles ?? [];
-  const myPerms: string[] = me.data?.permissions ?? [];
-  const canSeeGuide = (g: any) => !g.requiredPermission || roles.includes('superadmin') || myPerms.includes('*') || myPerms.includes(g.requiredPermission);
+  const myPerms: string[] = me.data?.perms ?? [];
+  const canSeeGuide = (g: any) => !g.requiredPermission || roles.includes('superadmin') || hasPerm(myPerms, g.requiredPermission);
   const sectionOf = (g: any) => g.section === def.name || g.section === def.title;
   const fieldGuide = (fname: string) => (guides.data ?? []).find((g) => sectionOf(g) && g.fieldKey === fname && canSeeGuide(g));
   const sectionGuide = (guides.data ?? []).find((g) => sectionOf(g) && !g.fieldKey && canSeeGuide(g));

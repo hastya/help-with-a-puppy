@@ -8,20 +8,25 @@
  *
  * [3.3b] ДОБАВЛЕН раздел calc («Расчёт веса», /admin/calc/weight): читают veterinarian, manager, support, analyst (как GET /admin/calc/weight),
  * правят veterinarian и manager (PUT/POST — право calc.edit, проверяет бэкенд).
+ *
+ * [3.3c-2] ДОБАВЛЕНО: доступ по правам (perms из /admin/auth/me — объединение прав всех ролей сотрудника, включая роли, созданные в админке).
+ * Раздел виден, если подходит роль ИЛИ право из поля perms маршрута. Права сравниваются функцией hasPerm: «*» — всё, «раздел.*» — всё в разделе.
+ * Права указаны только у разделов, где бэкенд проверяет @Perm (users, pets, calc); остальные разделы пока открываются только по ролям
+ * (support, campaigns, analytics, audit, team) — там на бэкенде стоит только @Roles.
  */
 export type AdminRouteId = 'dashboard' | 'analytics' | 'users' | 'pets' | 'support' | 'campaigns' | 'dictionaries' | 'calc' | 'team' | 'audit' | 'profile';
 
-export interface AdminRoute { id: AdminRouteId; href: string; label: string; group: string; roles: string[] }
+export interface AdminRoute { id: AdminRouteId; href: string; label: string; group: string; roles: string[]; perms?: string[] }
 
 export const ADMIN_ROUTES: AdminRoute[] = [
   { id: 'dashboard', href: '/admin', label: 'Дашборд', group: 'Обзор', roles: [] },
   { id: 'analytics', href: '/admin/analytics', label: 'Статистика и аналитика', group: 'Обзор', roles: ['analyst', 'manager'] },
-  { id: 'users', href: '/admin/users', label: 'Пользователи', group: 'Пользователи', roles: ['manager', 'support', 'analyst'] },
-  { id: 'pets', href: '/admin/pets', label: 'Питомцы', group: 'Пользователи', roles: ['manager', 'support', 'veterinarian', 'analyst'] },
+  { id: 'users', href: '/admin/users', label: 'Пользователи', group: 'Пользователи', roles: ['manager', 'support', 'analyst'], perms: ['users.read'] },
+  { id: 'pets', href: '/admin/pets', label: 'Питомцы', group: 'Пользователи', roles: ['manager', 'support', 'veterinarian', 'analyst'], perms: ['pets.read'] },
   { id: 'support', href: '/admin/support', label: 'Обращения', group: 'Пользователи', roles: ['support', 'manager'] },
   { id: 'campaigns', href: '/admin/campaigns', label: 'Push-рассылки', group: 'Уведомления', roles: ['manager', 'content', 'analyst'] },
   { id: 'dictionaries', href: '/admin/dictionaries', label: 'Справочники', group: 'Справочники', roles: [] },
-  { id: 'calc', href: '/admin/calc/weight', label: 'Расчёт веса', group: 'Расчёты', roles: ['veterinarian', 'manager', 'support', 'analyst'] },
+  { id: 'calc', href: '/admin/calc/weight', label: 'Расчёт веса', group: 'Расчёты', roles: ['veterinarian', 'manager', 'support', 'analyst'], perms: ['calc.read', 'calc.edit'] },
   { id: 'team', href: '/admin/team', label: 'Команда и роли', group: 'Система', roles: ['superadmin'] },
   { id: 'audit', href: '/admin/audit', label: 'Журнал аудита', group: 'Система', roles: ['manager'] },
   { id: 'profile', href: '/admin/profile', label: 'Мой профиль', group: 'Система', roles: [] },
@@ -29,12 +34,18 @@ export const ADMIN_ROUTES: AdminRoute[] = [
 
 export const isSuperadmin = (roles: string[]) => roles.includes('superadmin');
 
-export const canSee = (r: AdminRoute, roles: string[]) => r.roles.length === 0 || isSuperadmin(roles) || r.roles.some((x) => roles.includes(x));
+/** Есть ли право need среди perms: «*» — всё, «раздел.*» — всё в разделе (например, dict.* покрывает dict.regions.edit) */
+export function hasPerm(perms: string[], need: string): boolean {
+  return perms.some((p) => p === '*' || p === need || (p.endsWith('.*') && need.startsWith(p.slice(0, -1))));
+}
 
-/** Можно ли открыть страницу pathname с данными ролями. Незнакомые пути не блокируются (их защищает бэкенд). */
-export function canOpen(pathname: string, roles: string[]): boolean {
+export const canSee = (r: AdminRoute, roles: string[], perms: string[] = []) =>
+  r.roles.length === 0 || isSuperadmin(roles) || r.roles.some((x) => roles.includes(x)) || !!r.perms?.some((p) => hasPerm(perms, p));
+
+/** Можно ли открыть страницу pathname с данными ролями и правами. Незнакомые пути не блокируются (их защищает бэкенд). */
+export function canOpen(pathname: string, roles: string[], perms: string[] = []): boolean {
   const match = ADMIN_ROUTES
     .filter((r) => (r.href === '/admin' ? pathname === '/admin' : pathname === r.href || pathname.startsWith(`${r.href}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0];
-  return match ? canSee(match, roles) : true;
+  return match ? canSee(match, roles, perms) : true;
 }

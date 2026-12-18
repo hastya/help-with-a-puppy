@@ -5,6 +5,7 @@ import Grid from '@mui/material/Grid2';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ErrorBox, Loading, PageHeader } from '@/components/ui';
+import { hasPerm } from '@/lib/admin-access';
 import { api, ApiError } from '@/lib/api';
 
 type Row = { m: string; f: string };
@@ -64,7 +65,7 @@ function fraction(t: [number, number][], ageM: number) {
  * v0.2.0 ДОБАВЛЕН ФАЙЛ. ДЛЯ РАЗРАБОТЧИКА (этап 3.3b): раздел админки «Расчёт веса» (/admin/calc/weight).
  * Работает с admin-weight.controller.ts: GET /admin/calc/weight (параметры, значения по умолчанию, описание формулы),
  * PUT /admin/calc/weight { zones, corridor, growth, reason }, POST /admin/calc/weight/reset { reason }. Причина обязательна (≥5 символов), изменение пишется в аудит.
- * Права на правку — роли veterinarian/manager (и superadmin); для остальных страница только для чтения; настоящую проверку делает бэкенд.
+ * Права на правку — роли veterinarian/manager (и superadmin) либо право calc.edit в perms (3.3c-2: так работают роли, созданные в админке); для остальных страница только для чтения; настоящую проверку делает бэкенд.
  * «Проверка на примере» считает на клиенте по текущим (ещё не сохранённым) значениям формы теми же формулами, что и domain/weight-params.ts
  * (доля роста по таблице → p50 → коридор → отклонение → зона); ветеринарные нормы породы (BreedNorm) здесь не учитываются.
  * ВАЖНО: мобильное приложение считает вес локально (PetCalc.kt) со своими константами — подключение к этим параметрам в этапе 4.
@@ -84,7 +85,8 @@ export default function WeightCalcPage() {
   if (q.error) return <ErrorBox error={q.error} />;
 
   const roles: string[] = me.data?.roles ?? [];
-  const canEdit = roles.some((r) => ['superadmin', 'manager', 'veterinarian'].includes(r));
+  const perms: string[] = me.data?.perms ?? [];
+  const canEdit = roles.some((r) => ['superadmin', 'manager', 'veterinarian'].includes(r)) || hasPerm(perms, 'calc.edit');
   const check = toParams(form);
   const dirty = JSON.stringify(form) !== JSON.stringify(toForm(q.data.params));
   const setZ = (k: string, v: string) => setForm({ ...form, zones: { ...form.zones, [k]: v } });
