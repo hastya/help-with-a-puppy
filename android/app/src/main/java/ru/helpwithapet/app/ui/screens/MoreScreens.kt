@@ -3,6 +3,7 @@ package ru.helpwithapet.app.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,7 +30,11 @@ import ru.helpwithapet.app.ui.components.*
 import ru.helpwithapet.app.ui.theme.Danger
 import ru.helpwithapet.app.ui.theme.Warning
 
-/** M-70 Отчётность: вес, соблюдение курса, прививки, дрессировка, расходы и rule-based инсайты */
+/**
+ * M-70 Отчётность: вес, соблюдение курса, прививки, дрессировка, расходы и rule-based инсайты.
+ * v0.2.0 (этап 4.6): в карточке «Расходы за период» появилась кнопка «Учёт расходов» (ExpensesScreen в ExpensesScreens.kt, открывается
+ * внутри этого экрана, «Назад» возвращает к отчёту и обновляет его); текст «учёт расходов доступен в веб-кабинете» убран.
+ */
 @Composable
 fun ReportsScreen(nav: NavHostController) {
     val app = HwpApp.instance
@@ -38,6 +43,9 @@ fun ReportsScreen(nav: NavHostController) {
     var period by remember { mutableStateOf("month") }
     val rep = rememberLoad(petId, period) { petId?.let { app.api.report(it, period) } }
     LaunchedEffect(pets.data) { if (petId == null) petId = pets.data?.firstOrNull()?.id }
+    var sub by remember { mutableStateOf<String?>(null) }
+    BackHandler(sub != null) { sub = null }
+    if (sub == "expenses") { ExpensesScreen { sub = null; rep.reload() }; return }
     Scaffold(topBar = { TopBar("Отчётность") }) { p ->
         Column(Modifier.padding(p).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { pets.data?.forEach { pt -> FilterChip(pt.id == petId, { petId = pt.id; app.prefs.activePetId = pt.id }, { Text(pt.name) }) } }
@@ -64,13 +72,14 @@ fun ReportsScreen(nav: NavHostController) {
                 Stat("Тренировок", "${r.training.sessions} · ${r.training.totalMinutes} мин", Modifier.weight(1f))
             }
             SectionCard("Расходы за период") {
-                if (r.expenses.isEmpty()) Text("Расходов нет. Учёт расходов доступен в веб-кабинете.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (r.expenses.isEmpty()) Text("Расходов нет.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val total = r.expenses.sumOf { it.total ?: 0.0 }
                 r.expenses.forEach { e ->
                     val c = runCatching { Color(android.graphics.Color.parseColor(e.colorHex ?: "#888888")) }.getOrDefault(Color.Gray)
                     Row(verticalAlignment = Alignment.CenterVertically) { Text("●  ", color = c); Text(e.nameRu ?: "", Modifier.weight(1f)); Text("${(e.total ?: 0.0).toInt()} ₽") }
                     LinearProgressIndicator(progress = { if (total > 0) ((e.total ?: 0.0) / total).toFloat() else 0f }, Modifier.fillMaxWidth(), color = c)
                 }
+                OutlinedButton(onClick = { sub = "expenses" }) { Text("Учёт расходов") }
             }
         }
     }
@@ -81,7 +90,16 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
     Card(modifier) { Column(Modifier.padding(12.dp)) { Text(label, style = MaterialTheme.typography.bodySmall); Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
 }
 
-/** M-80 Настройки: профиль, тема, тихие часы, согласия, каналы уведомлений, сервер, выход, удаление аккаунта */
+/**
+ * M-80 Настройки: профиль, тема, тихие часы, согласия, каналы уведомлений, сервер, выход, удаление аккаунта.
+ * v0.2.0 (этап 4.1): кнопка «Выйти» и удаление аккаунта сбрасывают «доверенное устройство» (на сервере и локально),
+ * чтобы следующий вход на этом устройстве снова требовал код из письма.
+ * v0.2.0 (этап 4.3): под карточкой «Профиль» добавлена карточка «Контакты» (ContactsCard.kt); прежний SupportScreen перенесён
+ * в SupportScreens.kt (список, архив, история, правка).
+ * v0.2.0 (этап 4.6): добавлена карточка «Безопасность» с кнопкой «Доверенные устройства» (TrustedDevicesScreen в ExpensesScreens.kt,
+ * открывается внутри настроек, «Назад» возвращает к настройкам).
+ * v0.2.0 (этап 4.7): в карточке «Профиль» добавлено фото пользователя (EditableAvatar в AvatarViews.kt): нажатие — «Выбрать фото / Удалить».
+ */
 @Composable
 fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
     val app = HwpApp.instance
@@ -92,13 +110,27 @@ fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var confirmLogout by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
+    var sub by remember { mutableStateOf<String?>(null) }
     fun patch(k: String, v: Any) {
         val prim = when (v) { is Boolean -> JsonPrimitive(v); is String -> JsonPrimitive(v); else -> JsonPrimitive(v.toString()) }
         scope.launch { runCatching { s = app.api.updateSettings(mapOf(k to prim)) } }
     }
+    BackHandler(sub != null) { sub = null }
+    if (sub == "devices") { TrustedDevicesScreen { sub = null }; return }
     Scaffold(topBar = { TopBar("Настройки") }) { p ->
         Column(Modifier.padding(p).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            me.data?.let { m -> SectionCard("Профиль") { KV("Имя", m.displayName ?: m.firstName); KV("E-mail", m.email); Text("Изменить ФИО и регион можно в веб-кабинете", style = MaterialTheme.typography.bodySmall) } }
+            me.data?.let { m ->
+                SectionCard("Профиль") {
+                    EditableAvatar(
+                        m.displayName ?: m.firstName ?: "?", 64, canEdit = true,
+                        load = { app.api.meAvatar().avatarUrl },
+                        upload = { app.api.setMyAvatar(it).avatarUrl },
+                        remove = { app.api.deleteMyAvatar() },
+                    )
+                    KV("Имя", m.displayName ?: m.firstName); KV("E-mail", m.email); Text("Изменить ФИО и регион можно в веб-кабинете", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            ContactsCard()
             SectionCard("Оформление") {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("system" to "Как в системе", "light" to "Светлая", "dark" to "Тёмная").forEach { (k, v) -> FilterChip(app.prefs.themeMode == k, { onTheme(k); patch("theme", k) }, { Text(v) }) }
@@ -119,8 +151,11 @@ fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
                     SwitchRow("Обезличенная аналитика", st.analyticsOptIn) { patch("analyticsOptIn", it) }
                 }
             }
+            SectionCard("Безопасность") {
+                TextButton(onClick = { sub = "devices" }) { Text("Доверенные устройства") }
+            }
             SectionCard("Помощь") {
-                TextButton(onClick = { nav.navigate(Routes.SUPPORT) }) { Text("Написать в поддержку") }
+                TextButton(onClick = { nav.navigate(Routes.SUPPORT) }) { Text("Обращения в поддержку") }
                 TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.prefs.serverUrl.removeSuffix("api/v1/") + "privacy"))) }) { Text("Политика конфиденциальности") }
                 Text("Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.STORE}) · сервер ${app.prefs.serverUrl.removeSuffix("api/v1/")}", style = MaterialTheme.typography.bodySmall)
             }
@@ -130,8 +165,9 @@ fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
     }
     if (confirmLogout) Confirm("Выйти из аккаунта?", "Напоминания на этом устройстве будут отключены.", "Выйти", { confirmLogout = false }) {
         scope.launch {
+            runCatching { app.prefs.trustToken?.let { app.api.untrust(it.substringBefore('.')) } }
             runCatching { app.prefs.refreshToken?.let { app.api.logout(RefreshReq(it)) } }
-            PollWorker.cancel(ctx); app.prefs.clearSession(); app.loggedOut.value++
+            PollWorker.cancel(ctx); app.prefs.clearTrust(); app.prefs.clearSession(); app.loggedOut.value++
         }
     }
     if (delete) {
@@ -146,7 +182,7 @@ fun SettingsScreen(nav: NavHostController, onTheme: (String) -> Unit) {
         }, confirmButton = {
             Button(colors = ButtonDefaults.buttonColors(containerColor = Danger), onClick = {
                 scope.launch {
-                    try { app.api.requestDeletion(DeleteReq(word.trim())); PollWorker.cancel(ctx); app.prefs.clearSession(); app.loggedOut.value++ } catch (e: Exception) { err = e.userMessage() }
+                    try { app.api.requestDeletion(DeleteReq(word.trim())); PollWorker.cancel(ctx); app.prefs.clearTrust(); app.prefs.clearSession(); app.loggedOut.value++ } catch (e: Exception) { err = e.userMessage() }
                 }
             }) { Text("Удалить") }
         }, dismissButton = { TextButton(onClick = { delete = false }) { Text("Отмена") } })
@@ -179,26 +215,6 @@ fun NotificationsScreen(onBack: () -> Unit) {
                     }
                 }
             }
-        }
-    }
-}
-
-/** M-86 Обращение в поддержку (ответ сотрудника придёт уведомлением) */
-@Composable
-fun SupportScreen(onBack: () -> Unit) {
-    val app = HwpApp.instance
-    var subject by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf("") }
-    var done by remember { mutableStateOf(false) }
-    var err by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    Scaffold(topBar = { TopBar("Поддержка", onBack) }) { p ->
-        Column(Modifier.padding(p).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (done) { Text("Спасибо, обращение отправлено. Ответ придёт в центр уведомлений."); return@Column }
-            OutlinedTextField(subject, { subject = it }, label = { Text("Тема") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(msg, { msg = it }, label = { Text("Сообщение") }, minLines = 5, modifier = Modifier.fillMaxWidth())
-            err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(enabled = subject.isNotBlank() && msg.length >= 5, onClick = { scope.launch { try { app.api.support(SupportReq(subject, msg)); done = true } catch (e: Exception) { err = e.userMessage() } } }, modifier = Modifier.fillMaxWidth()) { Text("Отправить") }
         }
     }
 }

@@ -16,6 +16,7 @@ import kotlinx.serialization.json.doubleOrNull
  * Модели ответов API (только используемые клиентом поля; лишние игнорируются — ignoreUnknownKeys).
  * ДЛЯ РАЗРАБОТЧИКА: Prisma Decimal сериализуется сервером как строка ("9.3"), поэтому для таких полей
  * используется [Flex] — принимает и число, и строку.
+ * v0.2.0 (этап 4.1): в блоке auth добавлены isNewUser (OtpRequestResp), trustToken (TokenResp) и DTO «доверенного устройства».
  */
 object FlexDoubleSerializer : KSerializer<Double?> {
     override val descriptor = PrimitiveSerialDescriptor("FlexDouble", PrimitiveKind.DOUBLE)
@@ -31,12 +32,15 @@ typealias Flex = @Serializable(with = FlexDoubleSerializer::class) Double?
 
 // ------------------------------------------------------------ auth
 @Serializable data class OtpRequest(val email: String, val deviceId: String? = null)
-@Serializable data class OtpRequestResp(val ttlSec: Int = 300, val resendSec: Int = 60)
+@Serializable data class OtpRequestResp(val ttlSec: Int = 300, val resendSec: Int = 60, val isNewUser: Boolean = true)
 @Serializable data class DeviceInfo(val installId: String, val platform: String = "android", val appFlavor: String, val appVersion: String, val model: String, val osVersion: String)
 @Serializable data class OtpVerify(val email: String, val code: String, val consents: List<String>, val device: DeviceInfo)
 @Serializable data class RecoveryLogin(val email: String, val code: String, val device: DeviceInfo)
-@Serializable data class TokenResp(val accessToken: String, val refreshToken: String, val expiresIn: Int = 900, val isNewUser: Boolean = false, val onboardingCompleted: Boolean = false)
+@Serializable data class TokenResp(val accessToken: String, val refreshToken: String, val expiresIn: Int = 900, val isNewUser: Boolean = false, val onboardingCompleted: Boolean = false, val trustToken: String? = null)
 @Serializable data class RefreshReq(val refreshToken: String)
+@Serializable data class TrustReq(val installId: String)
+@Serializable data class TrustResp(val trustToken: String, val expiresAt: String? = null)
+@Serializable data class TrustedLoginReq(val email: String, val trustToken: String, val device: DeviceInfo)
 
 // ------------------------------------------------------------ профиль
 @Serializable data class Settings(

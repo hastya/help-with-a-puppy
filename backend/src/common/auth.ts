@@ -8,6 +8,16 @@ import { env } from '../config/env';
  *  - Пользователи мобильного приложения и кабинета: Bearer access JWT (typ=user, TTL 15 мин).
  *  - Сотрудники админки: Bearer access JWT (typ=admin, roles[]) — выдаётся только после пароля + TOTP.
  *  - Принцип deny-by-default (ТЗ §6.1): каждый контроллер обязан явно указать guard.
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле:
+ *  - ДОБАВЛЕНО: AdminPrincipal.perms — список прав, собранный из таблицы AdminRole по кодам ролей сотрудника (при входе).
+ *    Изменение прав роли применяется при следующем входе сотрудника (по истечении access-токена).
+ *  - ДОБАВЛЕНО: hasPerm() и декоратор @Perm('pets.edit') — проверка прав. Поддерживаются маски: '*' (всё), 'pets.*'.
+ *  - ИЗМЕНЕНО: @Roles() принимает любые строки (раньше — только значения ADMIN_ROLES), т.к. роли теперь создаются в админке.
+ *  - ИЗМЕНЕНО (этап 2.2): если на методе заданы и @Roles, и @Perm — доступ есть, если выполнено ХОТЯ БЫ ОДНО
+ *    (роль ИЛИ право). Раньше (этап 2.1) требовались оба условия; новая логика нужна, чтобы роли, созданные в админке,
+ *    могли работать без совпадения с устаревшими кодами ролей в @Roles.
+ *  - СОХРАНЕНО: ADMIN_ROLES (системные роли); методы только с @Roles работают как раньше.
  */
 
 export interface UserPrincipal {
@@ -20,11 +30,23 @@ export interface AdminPrincipal {
   typ: 'admin';
   roles: string[];
   email: string;
+  perms?: string[]; // v0.2.0 ДОБАВЛЕНО
 }
 
-/** Матрица ролей админки. superadmin имеет все права. */
+/** Системные роли админки (создаются сидом, см. миграцию 20261218000100). superadmin имеет все права. */
 export const ADMIN_ROLES = ['superadmin', 'manager', 'content', 'veterinarian', 'support', 'analyst'] as const;
 export type AdminRole = (typeof ADMIN_ROLES)[number];
+
+/**
+ * v0.2.0 ДОБАВЛЕНО: проверка права. Права вида 'раздел.действие' (pets.edit, users.read, dict.regions.edit).
+ * Маски: '*' — всё; 'pets.*' — всё в разделе pets (включая pets.read, pets.edit).
+ */
+export function hasPerm(p: { roles?: string[]; perms?: string[] }, need: string): boolean {
+  if (p.roles?.includes('superadmin')) return true;
+  const perms = p.perms ?? [];
+  if (perms.includes('*')) return true;
+  return perms.some((x) => x === need || (x.endsWith('.*') && (need === x.slice(0, -2) || need.startsWith(x.slice(0, -1)))));
+}
 
 export const jwtModuleOptions = () =>
   env.jwtPrivateKey && env.jwtPublicKey
@@ -55,8 +77,12 @@ export class UserAuthGuard implements CanActivate {
 }
 
 export const ROLES_KEY = 'admin_roles';
-/** Ограничение доступа к методу админки по ролям. Пример: @Roles('manager','content') */
-export const Roles = (...roles: AdminRole[]) => SetMetadata(ROLES_KEY, roles);
+/** Ограничение доступа к методу админки по ролям. Пример: @Roles('manager','content'). v0.2.0 ИЗМЕНЕНО: принимает любые коды ролей. */
+export const Roles = (...roles: string[]) => SetMetadata(ROLES_KEY, roles);
+
+/** v0.2.0 ДОБАВЛЕНО: ограничение по праву (достаточно любого из перечисленных). Пример: @Perm('pets.edit') */
+export const PERMS_KEY = 'admin_perms';
+export const Perm = (...perms: string[]) => SetMetadata(PERMS_KEY, perms);
 
 @Injectable()
 export class AdminAuthGuard implements CanActivate {
@@ -71,9 +97,20 @@ export class AdminAuthGuard implements CanActivate {
     }
     if (p.typ !== 'admin') throw new ForbiddenException({ code: 'auth.forbidden', message: 'Нет доступа' });
     ctx.switchToHttp().getRequest().admin = p;
-    const need = this.reflector.getAllAndOverride<AdminRole[]>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
-    if (!need?.length || p.roles.includes('superadmin') || need.some((r) => p.roles.includes(r))) return true;
-    throw new ForbiddenException({ code: 'auth.role_required', message: `Требуется роль: ${need.join(', ')}` });
+    const need = this.reflector.getAllAndOverride<string[]>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
+    const needPerms = this.reflector.getAllAndOverride<string[]>(PERMS_KEY, [ctx.getHandler(), ctx.getClass()]);
+    // v0.2.0 ИЗМЕНЕНО (этап 2.2): доступ есть, если выполнено ХОТЯ БЫ ОДНО из условий: роль (@Roles) ИЛИ право (@Perm).
+    // Роль считается выполненной для superadmin и для обладателя права '*'.
+    if (need?.length || needPerms?.length) {
+      const roleOk = !!need?.length && (p.roles.includes('superadmin') || (p.perms ?? []).includes('*') || need.some((r) => p.roles.includes(r)));
+      const permOk = !!needPerms?.length && needPerms.some((x) => hasPerm(p, x));
+      if (!roleOk && !permOk) {
+        throw new ForbiddenException(needPerms?.length
+          ? { code: 'auth.perm_required', message: `Недостаточно прав: ${needPerms.join(', ')}` }
+          : { code: 'auth.role_required', message: `Требуется роль: ${need!.join(', ')}` });
+      }
+    }
+    return true;
   }
 }
 

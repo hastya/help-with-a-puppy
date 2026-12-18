@@ -5,12 +5,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { UserAdminPanel } from '@/components/admin/UserAdminPanel';
 import { Confirm, ErrorBox, Loading, PageHeader, StatusChip } from '@/components/ui';
 import { STAGE_RU, ageRu, api, fmtDate, fmtDateTime } from '@/lib/api';
 
 /**
  * W-05/W-06 Карточка пользователя: профиль (редактирование), питомцы, устройства и push-токены,
  * согласия, сессии, уведомления, обращения, аудит. ПДн раскрываются только с указанием причины.
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 3.2a):
+ *  - ДОБАВЛЕНО: вкладка «Управление» (components/admin/UserAdminPanel.tsx): фото профиля, контакты и ПДн, смена телефона и email, блокировка, удаление.
+ *  - ИЗМЕНЕНО: выбор статуса в форме профиля только для чтения — блокировка и разблокировка выполняются на вкладке «Управление» (с обязательной причиной).
+ *  - Остальное без изменений.
  */
 export default function UserCard() {
   const { id } = useParams<{ id: string }>();
@@ -45,7 +51,7 @@ export default function UserCard() {
       {msg && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setMsg(null)}>{msg}</Alert>}
       {err && <Alert severity="error" sx={{ mb: 2 }}>{err}</Alert>}
       <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}>
-        {[['profile', 'Профиль'], ['pets', `Питомцы (${u.pets.length})`], ['devices', 'Устройства'], ['consents', 'Согласия'], ['notifications', 'Уведомления'], ['support', 'Обращения'], ['audit', 'Аудит']].map(([k, l]) => <Tab key={k} value={k} label={l} />)}
+        {[['profile', 'Профиль'], ['manage', 'Управление'], ['pets', `Питомцы (${u.pets.length})`], ['devices', 'Устройства'], ['consents', 'Согласия'], ['notifications', 'Уведомления'], ['support', 'Обращения'], ['audit', 'Аудит']].map(([k, l]) => <Tab key={k} value={k} label={l} />)}
       </Tabs>
       {tab === 'profile' && (
         <Grid container spacing={3}>
@@ -56,7 +62,7 @@ export default function UserCard() {
               <TextField select label="Регион" value={f.regionCode} onChange={(e) => setF({ ...f, regionCode: e.target.value })}><MenuItem value="tyumen">Тюменская обл.</MenuItem><MenuItem value="sverdlovsk">Свердловская обл.</MenuItem><MenuItem value="other">Другой</MenuItem></TextField></Stack>
             <Stack direction="row" spacing={2}>
               <TextField select label="Опыт владельца" value={f.experienceLevel} onChange={(e) => setF({ ...f, experienceLevel: e.target.value })} helperText="Влияет на план дрессировки"><MenuItem value="none">Нет опыта</MenuItem><MenuItem value="basic">Базовый</MenuItem><MenuItem value="experienced">Опытный</MenuItem><MenuItem value="pro">Профессионал</MenuItem></TextField>
-              <TextField select label="Статус" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><MenuItem value="active">Активен</MenuItem><MenuItem value="blocked">Заблокирован</MenuItem>{f.status === 'pending_deletion' && <MenuItem value="pending_deletion" disabled>Удаляется</MenuItem>}</TextField>
+              <TextField select disabled label="Статус" value={f.status} helperText="Меняется на вкладке «Управление»"><MenuItem value="active">Активен</MenuItem><MenuItem value="blocked">Заблокирован</MenuItem><MenuItem value="pending_deletion">Удаляется</MenuItem></TextField>
             </Stack>
             <TextField select SelectProps={{ multiple: true }} label="Цели обучения" value={f.goals} onChange={(e) => setF({ ...f, goals: e.target.value })}>{[['basic', 'Базовые'], ['obedience', 'Послушание'], ['socialization', 'Социализация'], ['household', 'Бытовые'], ['tricks', 'Трюки'], ['correction', 'Коррекция']].map(([v, l]) => <MenuItem key={v} value={v}>{l}</MenuItem>)}</TextField>
             <TextField label="Внутренняя заметка (не видна пользователю)" multiline minRows={2} value={f.adminNote} onChange={(e) => setF({ ...f, adminNote: e.target.value })} />
@@ -73,6 +79,7 @@ export default function UserCard() {
           </CardContent></Card></Grid>
         </Grid>
       )}
+      {tab === 'manage' && <UserAdminPanel id={id} displayName={u.displayName} status={u.status} blockedReason={u.blockedReason} avatarUrl={u.avatarUrl} petsCount={u.pets.length} onChanged={() => qc.invalidateQueries({ queryKey: ['admin-user', id] })} />}
       {tab === 'pets' && <Card><List>{u.pets.map((p: any) => <ListItemButton key={p.id} component={Link} href={`/admin/pets/${p.id}`}><ListItemText primary={`${p.name} · ${p.breed}`} secondary={`${STAGE_RU[p.lifeStage]} · ${ageRu(p.ageMonths)}${p.archivedAt ? ' · в архиве' : ''}`} /></ListItemButton>)}</List></Card>}
       {tab === 'devices' && <Card sx={{ overflowX: 'auto' }}><Table size="small"><TableHead><TableRow><TableCell>Устройство</TableCell><TableCell>Сборка</TableCell><TableCell>Версия</TableCell><TableCell>Push-токены</TableCell><TableCell>Активность</TableCell></TableRow></TableHead>
         <TableBody>{u.devices.map((d: any) => <TableRow key={d.id}><TableCell>{d.model ?? d.platform} {d.osVersion}</TableCell><TableCell>{d.appFlavor}</TableCell><TableCell>{d.appVersion}</TableCell><TableCell>{d.pushTokens.map((t: any) => <Chip key={t.createdAt} size="small" color={t.isValid ? 'success' : 'default'} label={t.provider} sx={{ mr: 0.5 }} />)}</TableCell><TableCell>{fmtDateTime(d.lastSeenAt)}</TableCell></TableRow>)}</TableBody></Table></Card>}

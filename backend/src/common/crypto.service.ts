@@ -7,6 +7,11 @@ import { env } from '../config/env';
  *  - encrypt/decrypt — AES-256-GCM для ФИО и email (формат: v1.<iv>.<tag>.<ciphertext>, base64url).
  *    В prod ключ PII_ENC_KEY должен быть DEK, зашифрованным KEK из Yandex KMS / Lockbox (envelope encryption).
  *  - hmac — детерминированный хеш для поиска по email и хранения OTP (код не хранится и не логируется).
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 2.6):
+ *  - ИЗМЕНЕНО: у encrypt() добавлена перегрузка типов — для аргумента типа string результат типизирован как string (раньше всегда string | null,
+ *    из-за чего присвоение в обязательное поле User.emailEnc давало ошибку компиляции). Поведение не изменилось: пустая строка по-прежнему даёт null,
+ *    поэтому для обязательных полей передавайте заведомо непустое значение (email проверяется регулярным выражением).
  */
 @Injectable()
 export class CryptoService {
@@ -16,6 +21,8 @@ export class CryptoService {
     if (this.key.length !== 32) throw new Error('PII_ENC_KEY должен быть 32 байта в base64 (openssl rand -base64 32)');
   }
 
+  encrypt(plain: string): string;
+  encrypt(plain: string | null | undefined): string | null;
   encrypt(plain: string | null | undefined): string | null {
     if (plain === null || plain === undefined || plain === '') return null;
     const iv = randomBytes(12);

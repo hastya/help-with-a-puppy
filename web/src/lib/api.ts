@@ -7,6 +7,11 @@
  *    TODO (prod-hardening): перенести refresh-токен пользователя в httpOnly Secure cookie.
  *  - При 401 для пользователя выполняется одна попытка обновления токена (ротация refresh).
  *  - Ошибки приходят в формате RFC 7807: { code, detail, request_id } → ApiError.
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что добавлено (этап 3.1):
+ *  - uploadFile(): отправка файла как multipart/form-data (поле «file» по умолчанию), с тем же обновлением токена и разбором ошибок, что и у api().
+ *  - AVATAR_MAX_BYTES / AVATAR_MIME / validateAvatar(): те же ограничения, что на сервере (JPEG/PNG/WebP ≤10 МБ); проверка на клиенте экономит запрос.
+ *  - Остальное без изменений.
  */
 export type Realm = 'user' | 'admin' | 'none';
 
@@ -62,6 +67,26 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   if (opts.raw) return res as any;
   const ct = res.headers.get('content-type') ?? '';
   return (ct.includes('json') ? res.json() : res.text()) as Promise<T>;
+}
+
+/** v0.2.0 ДОБАВЛЕНО (3.1): отправка файла (multipart/form-data). Content-Type браузер выставляет сам вместе с boundary. */
+export function uploadFile<T = any>(path: string, file: Blob, opts: { field?: string; realm?: Realm; extra?: Record<string, string> } = {}): Promise<T> {
+  const form = new FormData();
+  form.append(opts.field ?? 'file', file);
+  for (const [k, v] of Object.entries(opts.extra ?? {})) form.append(k, v);
+  return api<T>(path, { form, realm: opts.realm });
+}
+
+/** v0.2.0 ДОБАВЛЕНО (3.1): ограничения аватара — как на сервере (user-avatars.controller.ts) */
+export const AVATAR_MAX_BYTES = 10 * 1024 * 1024;
+export const AVATAR_MIME = ['image/jpeg', 'image/png', 'image/webp'];
+
+/** Возвращает текст ошибки или null, если файл подходит */
+export function validateAvatar(f: File): string | null {
+  if (/\.(heic|heif)$/i.test(f.name) || /hei[cf]/i.test(f.type)) return 'Формат HEIC не поддерживается в браузере: сохраните фото как JPEG и повторите';
+  if (!AVATAR_MIME.includes(f.type)) return 'Допустимы форматы JPEG, PNG, WebP';
+  if (f.size > AVATAR_MAX_BYTES) return 'Файл больше 10 МБ';
+  return null;
 }
 
 /** Скачивание файла с авторизацией (CSV-экспорт, документы ветпаспорта) */

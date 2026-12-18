@@ -13,6 +13,9 @@ import java.util.UUID
  *
  * Хранится: access/refresh токены, адрес сервера (меняется на экране входа — удобно на этапе,
  * когда сервер = локальный ПК), installId устройства, курсор опроса уведомлений.
+ *
+ * v0.2.0 (этап 4.1): добавлены trustToken / trustEmail — «доверенное устройство» (вход без кода из письма, 30 дней скользящее окно).
+ * clearSession() доверие не трогает; его сбрасывает clearTrust() — кнопка «Выйти» и удаление аккаунта.
  */
 class Prefs(context: Context) {
     private val sp: SharedPreferences = try {
@@ -60,6 +63,23 @@ class Prefs(context: Context) {
     var themeMode: String
         get() = sp.getString("theme", "system") ?: "system"
         set(v) = sp.edit().putString("theme", v).apply()
+
+    /** Токен «доверенного устройства» (POST /auth/trust) и e-mail, к которому он привязан */
+    var trustToken: String?
+        get() = sp.getString("trust", null)
+        set(v) = sp.edit().putString("trust", v).apply()
+    var trustEmail: String?
+        get() = sp.getString("trust_email", null)
+        set(v) = sp.edit().putString("trust_email", v).apply()
+
+    fun saveTrust(email: String, token: String) {
+        trustEmail = email.trim().lowercase()
+        trustToken = token
+    }
+
+    fun clearTrust() {
+        sp.edit().remove("trust").remove("trust_email").apply()
+    }
 
     val isLoggedIn get() = refreshToken != null
 

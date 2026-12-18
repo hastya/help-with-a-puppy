@@ -1,16 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import * as calc from '../../domain/pet-calc';
+import { weightZoneWith } from '../../domain/weight-params'; // v0.2.0 ДОБАВЛЕНО
 import { PetsService } from './pets.service';
+import { WeightParamsService } from './weight-params.service'; // v0.2.0 ДОБАВЛЕНО
 
 /**
  * Отчётность (ТЗ §2.9). В тестовой версии агрегаты считаются «на лету» SQL-запросами.
  * TODO (prod): таблица daily_pet_metrics с инкрементальным пересчётом + ночной rebuild за 30 дней,
  * чтобы TTI отчётности был ≤2 с при 5 годах данных.
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этапы 2.6 и 2.9):
+ *  - ИЗМЕНЕНО (2.6): weightSeries() — зона веса (ожирение / избыточный вес / недобор) считается по параметрам из БД (WeightParamsService), а не по зашитым порогам
+ *    calc.weightZone(). Раньше правка порогов в админке не влияла на отчёты и инсайты W01–W03. Формат ответа прежний.
+ *  - ИЗМЕНЕНО (2.9): csv() — отменённые занятия (TrainingSession.status = cancelled) в выгрузку не попадают.
  */
 @Injectable()
 export class ReportsService {
-  constructor(private prisma: PrismaService, private pets: PetsService) {}
+  constructor(private prisma: PrismaService, private pets: PetsService, private weightParams: WeightParamsService) {}
 
   periodStart(period: string) {
     const d = new Date();
@@ -37,13 +44,15 @@ export class ReportsService {
     const current = logs.at(-1);
     const ageNow = calc.ageMonths(pet.birthDate);
     const nNow = await this.pets.normP50(pet, ageNow);
+    const params = await this.weightParams.get(); // v0.2.0 ДОБАВЛЕНО
     // Red-flag: потеря >5% за 14 дней у взрослой (ТЗ §2.4.3)
     const twoWeeksAgo = [...logs].reverse().find((l) => l.measuredAt.getTime() <= Date.now() - 14 * 86_400_000);
     const rapidLoss = pet.lifeStage !== 'puppy' && current && twoWeeksAgo && (Number(twoWeeksAgo.weightKg) - Number(current.weightKg)) / Number(twoWeeksAgo.weightKg) > 0.05;
     return {
       logs: logs.map((l) => ({ id: l.id, date: l.measuredAt.toISOString().slice(0, 10), weightKg: Number(l.weightKg), bcsScore: l.bcsScore, note: l.note, ageMonths: calc.ageMonths(pet.birthDate, l.measuredAt) })),
       norm,
-      status: current ? { ...calc.weightZone(Number(current.weightKg), nNow.p50), p50: nNow.p50, rapidLoss: !!rapidLoss } : null,
+      // v0.2.0 ИЗМЕНЕНО: пороги зон из редактируемых параметров (было: calc.weightZone(...))
+      status: current ? { ...weightZoneWith(params.zones, Number(current.weightKg), nNow.p50), p50: nNow.p50, rapidLoss: !!rapidLoss } : null,
       reminderEveryDays: pet.lifeStage === 'puppy' ? 7 : pet.lifeStage === 'senior' ? 15 : 30,
     };
   }
@@ -97,7 +106,7 @@ export class ReportsService {
       this.prisma.pet.findUniqueOrThrow({ where: { id: petId }, include: { breed: true } }),
       this.prisma.petWeightLog.findMany({ where: { petId }, orderBy: { measuredAt: 'asc' } }),
       this.prisma.petVaccination.findMany({ where: { petId }, orderBy: { plannedDate: 'asc' } }),
-      this.prisma.trainingSession.findMany({ where: { petId }, orderBy: { startedAt: 'asc' } }),
+      this.prisma.trainingSession.findMany({ where: { petId, status: { not: 'cancelled' } }, orderBy: { startedAt: 'asc' } }), // v0.2.0 ИЗМЕНЕНО (2.9)
     ]);
     const rows = [['Раздел', 'Дата', 'Показатель', 'Значение', 'Примечание']];
     rows.push(['Питомец', pet.birthDate.toISOString().slice(0, 10), pet.name, pet.breed.nameRu, pet.lifeStage]);

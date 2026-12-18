@@ -10,6 +10,11 @@ import { PetsService } from '../pets/pets.service';
  *  - 19:15 UTC (00:15 Екатеринбург): пересчёт возрастных стадий (ТЗ §2.4.2).
  *  - 20:00 UTC: окончательное удаление питомцев и аккаунтов после 30-дневного grace-периода (ТЗ §2.4.5, §5.7).
  *  - каждые 6 ч: продление расписания приёмов лекарств на 14 дней вперёд.
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 2.6):
+ *  - ИЗМЕНЕНО: purge() — при окончательном удалении аккаунта питомцы пользователя теперь удаляются явно (в одной транзакции с пользователем).
+ *    Причина: в схеме v0.2.0 Pet.ownerUserId стал необязательным с onDelete: SetNull, и без этого питомцы удалённого аккаунта остались бы в БД без владельца.
+ *  - Файлы удалённых пользователей и питомцев убирает StorageSweeperService (ежедневно в 03:30).
  */
 @Injectable()
 export class JobsService {
@@ -41,8 +46,12 @@ export class JobsService {
     const pets = await this.prisma.pet.deleteMany({ where: { deletedAt: { lt: border } } });
     const users = await this.prisma.user.findMany({ where: { status: 'pending_deletion', deletionScheduledAt: { lt: new Date() } }, select: { id: true } });
     for (const u of users) {
-      // TODO: удаление файлов пользователя из хранилища и подтверждение на email (account_deletion)
-      await this.prisma.user.delete({ where: { id: u.id } });
+      // TODO: подтверждение на email (account_deletion). Файлы пользователя удаляет StorageSweeperService.
+      // v0.2.0 ИЗМЕНЕНО: питомцы удаляются явно вместе с пользователем (см. комментарий к файлу)
+      await this.prisma.$transaction([
+        this.prisma.pet.deleteMany({ where: { ownerUserId: u.id } }),
+        this.prisma.user.delete({ where: { id: u.id } }),
+      ]);
       await this.audit.system('user.hard_deleted', 'user', u.id);
     }
     this.log.log(`purge: pets=${pets.count}, users=${users.length}`);

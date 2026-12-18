@@ -139,6 +139,8 @@ export class PushService {
     });
     for (const a of due) {
       await this.prisma.medAdministration.update({ where: { id: a.id }, data: { remindedAt: now } });
+      // v0.2.0: у питомца может не быть владельца — напоминание некому отправить
+      if (!a.course.pet.ownerUserId) continue;
       // Текст без названия препарата и клички — приложение подставит их из локальной БД
       await this.notifyUser(a.course.pet.ownerUserId, 'med_reminder', 'Напоминание о приёме лекарства', 'Пора дать лекарство питомцу', { deeplink: `hwp://health/meds/${a.courseId}`, channelId: a.course.isCritical ? 'health_critical' : 'health_reminder' });
     }
@@ -154,6 +156,7 @@ export class PushService {
       const list = await this.prisma.petVaccination.findMany({ where: { status: 'planned', plannedDate: day, NOT: { remindedOffsets: { has: off } } }, include: { pet: true } });
       for (const v of list) {
         await this.prisma.petVaccination.update({ where: { id: v.id }, data: { remindedOffsets: { push: off } } });
+        if (!v.pet.ownerUserId) continue; // v0.2.0: питомец без владельца
         const when = off === 0 ? 'сегодня' : off === 1 ? 'завтра' : `через ${off} дн.`;
         await this.notifyUser(v.pet.ownerUserId, 'vaccination_reminder', 'Скоро прививка', `Плановая вакцинация ${when}`, { deeplink: `hwp://health/vaccinations/${v.id}`, channelId: 'health_reminder' });
       }

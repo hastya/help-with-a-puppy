@@ -13,6 +13,11 @@
 //   * ПДн (ФИО, email) хранятся ЗАШИФРОВАННЫМИ (AES-256-GCM, см. src/common/crypto.service.ts),
 //     поиск по email — через HMAC-хеш (emailHash).
 //   * Миграции применяются командой `npx prisma migrate deploy` (ТЗ §3.5 п.11).
+//
+//  [v0.2.0] Пометки для разработчика: все изменения версии 0.2.0 отмечены комментарием
+//  «v0.2.0 ДОБАВЛЕНО / ИЗМЕНЕНО». Ничего из прежней схемы не удалено; SQL — в
+//  prisma/migrations/20261218000000_v020_stage1/migration.sql. Источник требований:
+//  docs/changes/v0.2.0-pravki.md.
 // =====================================================================================
 
 generator client {
@@ -66,6 +71,11 @@ model User {
   storageQuotaBytes     BigInt     @default(2147483648) // 2 ГБ (ТЗ §2.13)
   lastActiveAt          DateTime?
   adminNote             String? // внутренняя заметка менеджера (не видна пользователю)
+  // v0.2.0 ДОБАВЛЕНО: основной телефон (зашифрован, ПДн), аватар (автообрезка/сжатие делается в API), блокировка
+  phoneMainEnc          String?
+  avatarUrl             String?
+  blockedAt             DateTime? // когда админ сменил статус на blocked
+  blockedReason         String?
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
   deletedAt             DateTime?
@@ -82,9 +92,26 @@ model User {
   userClinics   UserClinic[]
   symptomChecks SymptomCheck[]
   tickets       SupportTicket[]
+  contacts      UserContact[] // v0.2.0 ДОБАВЛЕНО
 
   @@index([status])
   @@index([createdAt])
+}
+
+/// v0.2.0 ДОБАВЛЕНО: блок контактной информации пользователя (мессенджер, ник, телефон, почта, комментарий).
+model UserContact {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messenger String? // telegram | whatsapp | max | vk | other (значения — справочник DictionaryItem, group=messenger)
+  nick      String?
+  phoneEnc  String? // зашифровано (ПДн)
+  emailEnc  String? // зашифровано (ПДн)
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 model UserSettings {
@@ -162,6 +189,10 @@ model UserDevice {
   model                String?
   gmsAvailable         Boolean     @default(false)
   rustorePushAvailable Boolean     @default(false)
+  // v0.2.0 ДОБАВЛЕНО: «доверенное устройство». Если trustedAt задан и trustRevokedAt пуст — код на почту при входе не запрашивается.
+  // trustRevokedAt выставляется при нажатии «Выйти» пользователем (принудительный выход).
+  trustedAt            DateTime?
+  trustRevokedAt       DateTime?
   lastSeenAt           DateTime    @default(now())
   createdAt            DateTime    @default(now())
   pushTokens           PushToken[]
@@ -203,6 +234,7 @@ model UserConsent {
 // ------------------------------------------------------------------ admin ----------
 
 /// Сотрудники: администраторы и менеджеры веб-админки (ТЗ §6.1). Отдельно от пользователей.
+/// v0.2.0 ИЗМЕНЕНО (смысл): roles теперь содержит коды из AdminRole.code; сотруднику можно назначить 1 роль или несколько.
 model AdminUser {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique
@@ -210,7 +242,7 @@ model AdminUser {
   passwordHash String // argon2id
   totpSecret   String? // зашифрован; null — 2FA ещё не подключена (подключается при первом входе)
   totpEnabled  Boolean   @default(false)
-  roles        String[] // superadmin | manager | content | veterinarian | support | analyst
+  roles        String[] // коды AdminRole: superadmin | manager | content | veterinarian | support | analyst | пользовательские
   isActive     Boolean   @default(true)
   accessUntil  DateTime? // для внешних подрядчиков (veterinarian_ext)
   lastLoginAt  DateTime?
@@ -218,7 +250,39 @@ model AdminUser {
   updatedAt    DateTime  @updatedAt
 }
 
+/// v0.2.0 ДОБАВЛЕНО: роли админки с названием и набором доступных разделов/функций.
+/// permissions — строки вида "pets.read", "pets.edit", "users.read", "nutrition.edit", "content.*", "mail.read".
+/// Пример «Ветеринар»: pets.*, users.read, nutrition.edit, без content.*. superadmin = "*" (всё).
+model AdminRole {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  nameRu      String
+  description String?
+  permissions String[] @default([])
+  isSystem    Boolean  @default(false) // системные роли нельзя удалить
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// v0.2.0 ДОБАВЛЕНО: инструкции и ограничения по разделам/полям (длина, формат). Показываются в админке по правам роли.
+model FieldGuide {
+  id                 String   @id @default(uuid()) @db.Uuid
+  section            String // users | pets | support | dictionaries ...
+  fieldKey           String? // null — справка по разделу целиком
+  titleRu            String
+  helpRu             String
+  maxLength          Int?
+  format             String?
+  requiredPermission String? // кому показывать (если null — всем сотрудникам)
+  sortOrder          Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([section])
+}
+
 /// Журнал аудита действий администраторов (ТЗ §6.1, хранение 3 года).
+/// v0.2.0 ДОБАВЛЕНО: source/userAgent/meta — единый журнал действий из админки, web и мобильного приложения.
 model AuditLog {
   id         String   @id @default(uuid()) @db.Uuid
   actorType  String // admin | user | system
@@ -230,19 +294,116 @@ model AuditLog {
   reason     String?
   diff       Json?
   ip         String?
+  source     String? // admin | web | android
+  userAgent  String?
+  meta       Json?
   createdAt  DateTime @default(now())
 
   @@index([entityType, entityId])
   @@index([createdAt])
+  @@index([actorType, actorId])
 }
 
+/// v0.2.0 ДОБАВЛЕНО: универсальный справочник значений для выпадающих списков (спектр препаратов, мессенджеры и т.д.).
+/// Правка из админки; ничего не зашито в код.
+model DictionaryItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  group     String // spectrum | messenger | video_usage | ...
+  code      String
+  nameRu    String
+  nameEn    String?
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([group, code])
+  @@index([group])
+}
+
+/// v0.2.0 ДОБАВЛЕНО: контакты и реквизиты организации (одна запись id=main) + фавикон web и приложения. Редактируется в админке.
+model OrgProfile {
+  id            String   @id @default("main")
+  brandName     String?
+  supportPhone  String?
+  supportEmail  String?
+  legalName     String?
+  inn           String?
+  ogrn          String?
+  kpp           String?
+  legalAddress  String?
+  actualAddress String?
+  extra         Json? // прочие обязательные сведения об организации
+  faviconWebUrl String?
+  faviconAppUrl String?
+  updatedAt     DateTime @updatedAt
+}
+
+/// v0.2.0 ДОБАВЛЕНО: журнал отправленной почты. Админ видит коды входа, запрошенные пользователями.
+/// codePlain заполняется ТОЛЬКО при MAIL_LOG_PLAIN_CODES=true (тестовый стенд). Для prod — выключить и ограничить право mail.read.
+model MailLog {
+  id            String    @id @default(uuid()) @db.Uuid
+  toEmailEnc    String // зашифровано (ПДн)
+  toEmailMasked String
+  subject       String
+  purpose       String    @default("login")
+  codePlain     String?
+  status        String    @default("sent")
+  error         String?
+  expiresAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([createdAt])
+}
+
+/// v0.2.0 ДОБАВЛЕНО: справочник видео Rutube/VK (все видео приложения фиксируются здесь с указанием ресурса).
+model VideoLink {
+  id          String        @id @default(uuid()) @db.Uuid
+  provider    String // rutube | vk
+  url         String        @unique
+  externalId  String?
+  embedUrl    String? // адрес для встроенного плеера
+  title       String
+  description String?
+  usage       String? // training | nutrition | health | other
+  accountId   String?       @db.Uuid
+  account     VideoAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  isPublished Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  skills Skill[]
+
+  @@index([provider])
+}
+
+/// v0.2.0 ДОБАВЛЕНО: привязка аккаунта Rutube/VK для выбора видео из списка. Токен хранится зашифрованным.
+model VideoAccount {
+  id             String      @id @default(uuid()) @db.Uuid
+  provider       String // rutube | vk
+  accountName    String
+  accessTokenEnc String?
+  status         String      @default("disconnected")
+  lastSyncAt     DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  videos VideoLink[]
+
+  @@unique([provider, accountName])
+}
+
+/// v0.2.0 ИЗМЕНЕНО: сезон клещей — период из календаря (MM-DD) в seasonStartMd/seasonEndMd.
+/// Старые поля tickSeasonFrom/To сохранены для совместимости (не используются новым UI).
 model Region {
   id             String  @id @default(uuid()) @db.Uuid
   code           String  @unique // tyumen | sverdlovsk | other
   nameRu         String
   nameEn         String
-  tickSeasonFrom Int? // месяц начала сезона клещей
+  tickSeasonFrom Int? // месяц начала сезона клещей (устарело в v0.2.0)
   tickSeasonTo   Int?
+  seasonStartMd  String? // v0.2.0 ДОБАВЛЕНО: начало сезона, формат MM-DD
+  seasonEndMd    String? // v0.2.0 ДОБАВЛЕНО: конец сезона, формат MM-DD
   sortOrder      Int     @default(0)
   isActive       Boolean @default(true)
 }
@@ -275,17 +436,43 @@ model FaqItem {
   updatedAt   DateTime @updatedAt
 }
 
+/// v0.2.0 ДОБАВЛЕНО: archivedByUserAt (архив у пользователя), repliedAt, editedAt; история — SupportTicketEvent.
+/// «Вернуть в работу» = status in_progress + событие returned_to_work.
 model SupportTicket {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @db.Uuid
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subject   String
-  message   String
-  status    String   @default("open") // open | in_progress | closed
-  reply     String?
-  repliedBy String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject          String
+  message          String
+  status           String    @default("open") // open | in_progress | closed
+  reply            String?
+  repliedBy        String?
+  repliedAt        DateTime?
+  editedAt         DateTime?
+  archivedByUserAt DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  events SupportTicketEvent[]
+
+  @@index([status])
+}
+
+/// v0.2.0 ДОБАВЛЕНО: история обращения (создано, ответ, правка ответа, смена статуса, возврат в работу, архив).
+model SupportTicketEvent {
+  id         String        @id @default(uuid()) @db.Uuid
+  ticketId   String        @db.Uuid
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actorType  String // admin | user | system
+  actorId    String?
+  actorName  String?
+  action     String // created | replied | reply_edited | status_changed | returned_to_work | archived | unarchived | edited
+  fromStatus String?
+  toStatus   String?
+  text       String?
+  createdAt  DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
 }
 
 // ------------------------------------------------------------------ pet ------------
@@ -375,14 +562,17 @@ model LifeStageRule {
 
 model Pet {
   id                    String    @id @default(uuid()) @db.Uuid
-  ownerUserId           String    @db.Uuid
-  owner                 User      @relation("PetOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  // v0.2.0 ИЗМЕНЕНО: владелец необязателен. Питомец без владельца виден только администратору.
+  // onDelete: SetNull (было Cascade): удаление пользователя вместе с питомцами делается явно в сервисе админки.
+  ownerUserId           String?   @db.Uuid
+  owner                 User?     @relation("PetOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
+  ownerChangedAt        DateTime? // v0.2.0 ДОБАВЛЕНО: когда питомца привязали/перепривязали/отвязали
   name                  String
   breedId               String    @db.Uuid
   breed                 Breed     @relation(fields: [breedId], references: [id], onDelete: Restrict)
   isMixed               Boolean   @default(false)
   expectedAdultWeightKg Decimal?  @db.Decimal(6, 3)
-  birthDate             DateTime  @db.Date
+  birthDate             DateTime  @db.Date // дата рождения не может быть в будущем — проверка в API (v0.2.0)
   birthDateApprox       Boolean   @default(false)
   sex                   Sex
   isNeutered            Boolean   @default(false)
@@ -391,7 +581,7 @@ model Pet {
   activityLevel         String    @default("normal") // low | normal | high | working
   housingType           String? // indoor | outdoor | mixed
   regionCode            String?
-  chipNumber            String?
+  chipNumber            String? // v0.2.0: можно добавить/изменить в любой момент, не только при создании
   color                 String?
   lifeStage             String // puppy | adult | senior (вычисляется)
   sizeClass             String // small | medium | large | giant (вычисляется)
@@ -418,9 +608,30 @@ model Pet {
   feedingLogs        FeedingLog[]
   expenses           Expense[]
   activityLogs       ActivityLog[]
+  media              PetMedia[] // v0.2.0 ДОБАВЛЕНО: галерея
 
   @@index([ownerUserId])
   @@index([breedId])
+}
+
+/// v0.2.0 ДОБАВЛЕНО: галерея питомца (фото и видео, дата и подпись; может быть пустой — актуально для приютов).
+model PetMedia {
+  id             String   @id @default(uuid()) @db.Uuid
+  petId          String   @db.Uuid
+  pet            Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  kind           String // photo | video
+  fileKey        String
+  fileName       String
+  mimeType       String
+  sizeBytes      Int
+  durationSec    Int?
+  caption        String?
+  takenOn        DateTime? @db.Date
+  uploadedByType String   @default("admin") // admin | user
+  uploadedById   String?
+  createdAt      DateTime @default(now())
+
+  @@index([petId, createdAt])
 }
 
 model PetMember {
@@ -501,7 +712,7 @@ model PetVaccination {
   vaccineType      VaccineType? @relation(fields: [vaccineTypeId], references: [id], onDelete: SetNull)
   title            String
   doseNumber       Int?
-  status           String       @default("planned") // planned | done | overdue | skipped
+  status           String       @default("planned") // planned | done | overdue | skipped (v0.2.0: статус можно вернуть, если нажали случайно)
   plannedDate      DateTime?    @db.Date
   performedDate    DateTime?    @db.Date
   productName      String?
@@ -520,12 +731,13 @@ model PetVaccination {
   @@index([petId, plannedDate])
 }
 
+/// v0.2.0 ИЗМЕНЕНО (смысл): spectrum выбирается из справочника DictionaryItem (group=spectrum), значения: ticks | fleas | helminths и др.
 model ParasiteProduct {
   id                String   @id @default(uuid()) @db.Uuid
   name              String
   form              String // tablet | drops | collar | spray
   activeIngredient  String[] @default([])
-  spectrum          String[] @default([]) // ticks | fleas | helminths
+  spectrum          String[] @default([]) // ticks | fleas | helminths — коды из DictionaryItem(group=spectrum)
   durationDays      Int
   minAgeWeeks       Int      @default(8)
   weightRanges      Json? // [{fromKg, toKg, dose}]
@@ -693,20 +905,26 @@ model UserClinic {
 
 // ------------------------------------------------------------------ training -------
 
+/// v0.2.0 ДОБАВЛЕНО: isCustom/createdByUserId — команда, добавленная самим пользователем; videoLinkId — видео из справочника VideoLink.
+/// Поле videoUrl сохранено (прежние данные), новые записи лучше вести через videoLinkId.
 model Skill {
-  id               String   @id @default(uuid()) @db.Uuid
-  code             String   @unique
+  id               String     @id @default(uuid()) @db.Uuid
+  code             String     @unique
   nameRu           String
   category         String // basic | obedience | household | socialization | tricks | correction
-  difficulty       Int      @default(1)
-  minAgeMonths     Int      @default(2)
+  difficulty       Int        @default(1)
+  minAgeMonths     Int        @default(2)
   maxAgeMonths     Int?
   descriptionRu    String?
-  stepsRu          String[] @default([])
-  commonMistakesRu String[] @default([])
+  stepsRu          String[]   @default([])
+  commonMistakesRu String[]   @default([])
   videoUrl         String?
-  avgDaysToLearn   Int      @default(7)
-  isPublished      Boolean  @default(true)
+  avgDaysToLearn   Int        @default(7)
+  isPublished      Boolean    @default(true)
+  isCustom         Boolean    @default(false)
+  createdByUserId  String?    @db.Uuid
+  videoLinkId      String?    @db.Uuid
+  videoLink        VideoLink? @relation(fields: [videoLinkId], references: [id], onDelete: SetNull)
 
   planItems TrainingPlanItem[]
   progress  PetSkillProgress[]
@@ -761,21 +979,42 @@ model PetSkillProgress {
   @@unique([petId, skillId])
 }
 
+/// v0.2.0 ДОБАВЛЕНО: status (done | cancelled) и cancelledAt — отмена дрессировки, если нажали случайно; media — подтверждение.
 model TrainingSession {
-  id           String   @id @default(uuid()) @db.Uuid
-  petId        String   @db.Uuid
-  pet          Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
-  skillId      String?  @db.Uuid
-  startedAt    DateTime @default(now())
+  id           String    @id @default(uuid()) @db.Uuid
+  petId        String    @db.Uuid
+  pet          Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  skillId      String?   @db.Uuid
+  startedAt    DateTime  @default(now())
   durationMin  Int
-  successLevel Int      @default(3) // 1..5
+  successLevel Int       @default(3) // 1..5
   mood         String? // happy | neutral | tired | stressed
   locationTag  String? // home | yard | park | street
   note         String?
-  clientUuid   String?  @unique
-  createdAt    DateTime @default(now())
+  clientUuid   String?   @unique
+  status       String    @default("done") // done | cancelled
+  cancelledAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  media TrainingMedia[]
 
   @@index([petId, startedAt])
+}
+
+/// v0.2.0 ДОБАВЛЕНО: фото/видео к дрессировке. Лимиты (до 10 фото, видео до 3 минут) проверяются в API, а не в БД.
+model TrainingMedia {
+  id          String          @id @default(uuid()) @db.Uuid
+  sessionId   String          @db.Uuid
+  session     TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  kind        String // photo | video
+  fileKey     String
+  fileName    String
+  mimeType    String
+  sizeBytes   Int
+  durationSec Int?
+  createdAt   DateTime        @default(now())
+
+  @@index([sessionId])
 }
 
 /// Персональные рекомендации по дрессировке от менеджера/кинолога (вносятся в админке)
@@ -815,36 +1054,66 @@ model FoodProduct {
   @@index([brand])
 }
 
+/// v0.2.0 ДОБАВЛЕНО: dietType (kibble | porridge | meat | mixed | natural), treatsKcalPerDay, createdBy (auto | user | admin),
+/// manualOverride (план составлен вручную), note, updatedAt; состав — NutritionPlanItem (редактируется по частям).
 model NutritionPlan {
-  id                String       @id @default(uuid()) @db.Uuid
-  petId             String       @db.Uuid
-  pet               Pet          @relation(fields: [petId], references: [id], onDelete: Cascade)
-  foodProductId     String?      @db.Uuid
-  foodProduct       FoodProduct? @relation(fields: [foodProductId], references: [id], onDelete: SetNull)
-  customKcalPer100g Decimal?     @db.Decimal(7, 2)
+  id                String              @id @default(uuid()) @db.Uuid
+  petId             String              @db.Uuid
+  pet               Pet                 @relation(fields: [petId], references: [id], onDelete: Cascade)
+  foodProductId     String?             @db.Uuid
+  foodProduct       FoodProduct?        @relation(fields: [foodProductId], references: [id], onDelete: SetNull)
+  customKcalPer100g Decimal?            @db.Decimal(7, 2)
   rerKcal           Int
   merKcal           Int
-  coefficient       Decimal      @db.Decimal(4, 2)
+  coefficient       Decimal             @db.Decimal(4, 2)
   coefficientReason String
   dailyGrams        Int
   mealsPerDay       Int
   gramsPerMeal      Int
-  goal              String       @default("maintain") // maintain | lose | gain
-  needsVetConsult   Boolean      @default(false)
-  isActive          Boolean      @default(true)
-  calculatedAt      DateTime     @default(now())
+  goal              String              @default("maintain") // maintain | lose | gain
+  dietType          String              @default("kibble")
+  treatsKcalPerDay  Int?
+  createdBy         String              @default("auto")
+  manualOverride    Boolean             @default(false)
+  note              String?
+  needsVetConsult   Boolean             @default(false)
+  isActive          Boolean             @default(true)
+  calculatedAt      DateTime            @default(now())
+  updatedAt         DateTime            @default(now()) @updatedAt
+
+  items NutritionPlanItem[]
 
   @@index([petId])
 }
 
+/// v0.2.0 ДОБАВЛЕНО: позиция плана питания (корм, каша, мясо, витамины/добавки, лакомства) — учитывается в расчётах.
+model NutritionPlanItem {
+  id            String        @id @default(uuid()) @db.Uuid
+  planId        String        @db.Uuid
+  plan          NutritionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  kind          String // food | porridge | meat | supplement | vitamin | treat
+  name          String
+  foodProductId String?       @db.Uuid
+  gramsPerDay   Int?
+  kcalPer100g   Decimal?      @db.Decimal(7, 2)
+  timesPerDay   Int           @default(1)
+  note          String?
+  sortOrder     Int           @default(0)
+  createdAt     DateTime      @default(now())
+
+  @@index([planId])
+}
+
+/// v0.2.0 ДОБАВЛЕНО: cancelledAt — отмена отметки кормления (нажали случайно).
 model FeedingLog {
-  id       String   @id @default(uuid()) @db.Uuid
-  petId    String   @db.Uuid
-  pet      Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
-  fedAt    DateTime @default(now())
-  grams    Int?
-  appetite String?
-  note     String?
+  id          String    @id @default(uuid()) @db.Uuid
+  petId       String    @db.Uuid
+  pet         Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  fedAt       DateTime  @default(now())
+  grams       Int?
+  appetite    String?
+  note        String?
+  cancelledAt DateTime?
 }
 
 model ForbiddenFood {
@@ -868,6 +1137,7 @@ model ExpenseCategory {
   expenses Expense[]
 }
 
+/// v0.2.0 ДОБАВЛЕНО: updatedAt — расходы можно редактировать.
 model Expense {
   id         String          @id @default(uuid()) @db.Uuid
   userId     String          @db.Uuid
@@ -882,6 +1152,7 @@ model Expense {
   title      String?
   visibility String          @default("private") // private | members
   createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @default(now()) @updatedAt
 
   @@index([userId, spentOn])
 }
@@ -957,4 +1228,39 @@ model UserNotification {
 
   @@index([userId, createdAt])
   @@index([campaignId])
+}
+
+// ------------------------------------------------------------------ legal ----------
+
+/// v0.2.0 ДОБАВЛЕНО (этап 4.2): юридические документы (terms | privacy) и версии PDF. Опубликованная версия не редактируется.
+model LegalDocument {
+  id        String   @id @default(uuid()) @db.Uuid
+  type      String   @unique // terms | privacy
+  titleRu   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  versions LegalDocumentVersion[]
+}
+
+model LegalDocumentVersion {
+  id               String        @id @default(uuid()) @db.Uuid
+  documentId       String        @db.Uuid
+  document         LegalDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  versionLabel     String // записывается в UserConsent.docVersion
+  status           String        @default("draft") // draft | published | archived
+  fileKey          String?
+  fileName         String?
+  sizeBytes        Int?
+  sha256           String?
+  changeNote       String?
+  createdByEmail   String?
+  publishedByEmail String?
+  publishedAt      DateTime?
+  archivedAt       DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@unique([documentId, versionLabel])
+  @@index([documentId, status])
 }

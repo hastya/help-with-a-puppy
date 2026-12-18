@@ -6,6 +6,10 @@
  *  - локальный ПК: API_INTERNAL_URL=http://localhost:3001
  *  - docker compose: API_INTERNAL_URL=http://api:3001
  *  - prod: Nginx сам маршрутизирует /api/ на api, rewrite остаётся как резерв.
+ *
+ * [v0.2.0, этап 3.4b] ДОБАВЛЕНО: redirects() — старые адреса разделов питомца перенаправляются на вкладки карточки
+ * (/pets/:id/gallery → /pets/:id?tab=gallery и т. д.). Редирект временный (307), чтобы браузеры не запоминали его навсегда.
+ * redirects также вычисляются при `next build`.
  */
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -22,6 +26,14 @@ export default {
   poweredByHeader: false,
   async rewrites() {
     return [{ source: '/api/v1/:path*', destination: `${api}/api/v1/:path*` }];
+  },
+  async redirects() {
+    return [
+      { source: '/pets/:id/gallery', destination: '/pets/:id?tab=gallery', permanent: false },
+      { source: '/pets/:id/training-sessions', destination: '/pets/:id?tab=sessions', permanent: false },
+      { source: '/pets/:id/training-plan', destination: '/pets/:id?tab=skills', permanent: false },
+      { source: '/pets/:id/nutrition-plan', destination: '/pets/:id?tab=feeding', permanent: false },
+    ];
   },
   async headers() {
     return [{ source: '/:path*', headers: [{ key: 'X-Frame-Options', value: 'DENY' }, { key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }] }];

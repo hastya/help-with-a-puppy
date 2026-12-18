@@ -4,11 +4,23 @@ import Grid from '@mui/material/Grid2';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { AvatarUploader } from '@/components/AvatarUploader';
+import { ContactsCard } from '@/components/ContactsCard';
 import { useColorMode } from '@/components/Providers';
+import { TrustedDevicesCard } from '@/components/TrustedDevicesCard';
 import { Loading, PageHeader } from '@/components/ui';
 import { api, fmtDateTime, tokens } from '@/lib/api';
 
-/** U-16…U-21 Настройки: профиль, уведомления и тихие часы, тема, согласия, сессии, recovery-коды, удаление аккаунта */
+/**
+ * U-16…U-21 Настройки: профиль, уведомления и тихие часы, тема, согласия, сессии, recovery-коды, удаление аккаунта.
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле:
+ *  - [3.4a] ДОБАВЛЕНО: в карточке «Профиль» загрузка и удаление аватара (AvatarUploader, маршрут /me/avatar). После загрузки данные профиля
+ *    намеренно не перезапрашиваются: форма ниже сбрасывается при каждом обновлении me.data, и несохранённые правки пропали бы.
+ *  - [3.4a] ДОБАВЛЕНО: карточка «Контакты» (components/ContactsCard.tsx): основной телефон и блок контактов (маршруты me-contacts.controller.ts).
+ *  - [3.4d] ДОБАВЛЕНО: карточка «Доверенные устройства» (components/TrustedDevicesCard.tsx; маршруты auth-trust.controller.ts).
+ *  - Остальное без изменений.
+ */
 export default function Settings() {
   const qc = useQueryClient();
   const router = useRouter();
@@ -32,6 +44,7 @@ export default function Settings() {
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 6 }}><Card><CardContent>
           <Typography variant="h6" gutterBottom>Профиль</Typography>
+          <Stack sx={{ mb: 2 }}><AvatarUploader name={me.data.displayName || me.data.email || '?'} src={me.data.avatarUrl} uploadPath="/me/avatar" /></Stack>
           <Typography variant="body2" color="text.secondary" gutterBottom>Email: {me.data.email}</Typography>
           <Stack spacing={1.5}>
             <TextField label="Отображаемое имя" value={p.displayName} onChange={(e) => setP({ ...p, displayName: e.target.value })} />
@@ -55,12 +68,14 @@ export default function Settings() {
           <FormControlLabel control={<Switch checked={!!s.marketingPushOptIn} onChange={(e) => setS({ marketingPushOptIn: e.target.checked })} />} label="Новости и советы (push)" />
           <FormControlLabel control={<Switch checked={!!s.analyticsOptIn} onChange={(e) => setS({ analyticsOptIn: e.target.checked })} />} label="Анонимная статистика" />
         </CardContent></Card></Grid>
+        <Grid size={{ xs: 12, md: 6 }}><ContactsCard /></Grid>
         <Grid size={{ xs: 12, md: 6 }}><Card><CardContent>
           <Typography variant="h6" gutterBottom>Безопасность</Typography>
           <List dense>{(sessions.data ?? []).map((x) => <ListItem key={x.id} secondaryAction={!x.current && <Button size="small" onClick={async () => { await api(`/me/sessions/${x.id}`, { method: 'DELETE' }); qc.invalidateQueries({ queryKey: ['sessions'] }); }}>Завершить</Button>}><ListItemText primary={`${x.current ? 'Текущая · ' : ''}${(x.userAgent ?? 'Устройство').slice(0, 60)}`} secondary={`${fmtDateTime(x.issuedAt)} · ${x.ip ?? ''}`} /></ListItem>)}</List>
           <Button variant="outlined" onClick={async () => setCodes((await api('/auth/recovery/regenerate', { body: {} })).codes)}>Новые коды восстановления</Button>
           {codes && <Alert severity="warning" sx={{ mt: 2, fontFamily: 'monospace' }}>Сохраните (старые больше не действуют):<br />{codes.join('  ')}</Alert>}
         </CardContent></Card></Grid>
+        <Grid size={{ xs: 12, md: 6 }}><TrustedDevicesCard /></Grid>
         <Grid size={{ xs: 12, md: 6 }}><Card><CardContent>
           <Typography variant="h6" gutterBottom>Данные и конфиденциальность</Typography>
           <Typography variant="body2" color="text.secondary" paragraph>Хранилище: {(me.data.storageUsedBytes / 1048576).toFixed(1)} МБ из {(me.data.storageQuotaBytes / 1073741824).toFixed(0)} ГБ.</Typography>

@@ -36,6 +36,8 @@ import ru.helpwithapet.app.ui.theme.HwpTheme
  * Единственная Activity. Навигация — Navigation Compose.
  * Стартовый маршрут: есть refresh-токен → «main», иначе → «welcome».
  * Диплинки hwp://... (из уведомлений и инсайтов отчёта) обрабатываются в [handleDeeplink].
+ * v0.2.0 (этап 4.1): EmailScreen получил onLoggedIn — вход по «доверенному устройству» без кода из письма.
+ * v0.2.0 (этап 4.2): на главных вкладках показывается LegalGate — повторное подтверждение новых версий соглашений (ui/screens/LegalGate.kt).
  */
 class MainActivity : ComponentActivity() {
     private var pendingLink by mutableStateOf<String?>(null)
@@ -116,11 +118,18 @@ fun AppNav(nav: NavHostController, start: String, onTheme: (String) -> Unit) {
             }
         }
     }) { pad ->
+        if (showBar) LegalGate()
         val back: () -> Unit = { nav.popBackStack() }
         NavHost(nav, startDestination = if (start == Routes.MAIN) Routes.HOME else start, modifier = Modifier.padding(bottom = if (showBar) pad.calculateBottomPadding() else androidx.compose.ui.unit.Dp(0f))) {
             composable(Routes.WELCOME) { WelcomeScreen(onStart = { nav.navigate(Routes.EMAIL) }, onServer = { nav.navigate(Routes.SERVER) }) }
             composable(Routes.SERVER) { ServerScreen(back) }
-            composable(Routes.EMAIL) { EmailScreen(back, onSent = { nav.navigate(Routes.otp(it)) }, onRecovery = { nav.navigate(Routes.RECOVERY_LOGIN) }, onServer = { nav.navigate(Routes.SERVER) }) }
+            composable(Routes.EMAIL) {
+                EmailScreen(back,
+                    onSent = { nav.navigate(Routes.otp(it)) },
+                    onLoggedIn = { needOnboarding -> nav.navigate(if (needOnboarding) Routes.ONBOARDING else Routes.HOME) { popUpTo(0) } },
+                    onRecovery = { nav.navigate(Routes.RECOVERY_LOGIN) },
+                    onServer = { nav.navigate(Routes.SERVER) })
+            }
             composable(Routes.OTP) { e ->
                 OtpScreen(e.arguments?.getString("email") ?: "", back, onDone = { needOnboarding ->
                     nav.navigate(if (needOnboarding) Routes.ONBOARDING else Routes.HOME) { popUpTo(0) }
