@@ -17,6 +17,7 @@ import { AdminUsersController } from './modules/admin/admin-users.controller';
 import { AdminUsersV020Controller } from './modules/admin/admin-users-v020.controller'; // v0.2.0 ДОБАВЛЕНО
 import { AdminVideoController } from './modules/admin/admin-video.controller'; // v0.2.0 ДОБАВЛЕНО (3.3d-2)
 import { AdminWeightController } from './modules/admin/admin-weight.controller'; // v0.2.0 ДОБАВЛЕНО
+import { AuthTrustController } from './modules/auth/auth-trust.controller'; // v0.2.0 ДОБАВЛЕНО (3.4d)
 import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
 import { CatalogController } from './modules/catalog/catalog.controller';
@@ -72,6 +73,7 @@ const redis = new URL(env.redisUrl);
  * [3.4b-2] ДОБАВЛЕНО: PetMediaController (галерея питомца для пользователя).
  * [3.4c-1] ДОБАВЛЕНО: MeExpensesController (правка расхода), MeSupportController (обращения: правка, архив, история).
  * [3.4c-2] ДОБАВЛЕНО: AdminSupportController (админские обращения: ответ, правка ответа, статус, история).
+ * [3.4d] ДОБАВЛЕНО: AuthTrustController («доверенное устройство»: вход без кода, список и отзыв).
  * Остальное без изменений.
  */
 @Module({
@@ -85,7 +87,7 @@ const redis = new URL(env.redisUrl);
     }),
     PushModule,
   ],
-  controllers: [HealthController, AuthController, MeController, MeContactsController, MeExpensesController, MeSupportController, UserAvatarsController, PetsController, PetMediaController, TrainingController, NutritionController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminWeightController, AdminFilesController, AdminVideoController, FilesController, AdminDictionariesController, AdminMiscController, AdminSupportController],
+  controllers: [HealthController, AuthController, AuthTrustController, MeController, MeContactsController, MeExpensesController, MeSupportController, UserAvatarsController, PetsController, PetMediaController, TrainingController, NutritionController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminWeightController, AdminFilesController, AdminVideoController, FilesController, AdminDictionariesController, AdminMiscController, AdminSupportController],
   providers: [AuthService, WeightParamsService, PetsService, ReportsService, TrainingService, NutritionService, JobsService, ImageService, SignedUrlService, StorageSweeperService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
