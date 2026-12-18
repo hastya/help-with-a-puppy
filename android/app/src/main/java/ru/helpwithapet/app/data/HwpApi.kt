@@ -25,6 +25,8 @@ import retrofit2.http.Query
  *   (nutrition.controller.ts); DTO — NutritionModels.kt. Старые nutrition(), nutritionCalc(), feeding() оставлены.
  * v0.2.0 (этап 4.5): добавлены sessions / session / cancelSession / addSessionMedia / deleteSessionMedia, customSkills / createCustomSkill /
  *   updateCustomSkill / deleteCustomSkill, addPlanItem / removePlanItem (training.controller.ts, pets.controller.ts); DTO — TrainingModels.kt.
+ * v0.2.0 (этап 4.6): добавлены expenses / addExpense / editExpense / deleteExpense (me.controller.ts, me-expenses.controller.ts)
+ *   и trustedDevices / revokeAllTrusted (auth-trust.controller.ts); DTO — ExpenseModels.kt. Отзыв одного устройства — существующий untrust().
  */
 interface HwpApi {
     // --- auth (без токена)
@@ -34,9 +36,11 @@ interface HwpApi {
     @POST("auth/logout") suspend fun logout(@Body b: RefreshReq): JsonObject
     @POST("auth/trusted/login") suspend fun trustedLogin(@Body b: TrustedLoginReq): TokenResp
 
-    // --- доверенное устройство (с токеном): пометить устройство / отозвать доверие
+    // --- доверенное устройство (с токеном): пометить устройство / отозвать доверие / список / отозвать все
     @POST("auth/trust") suspend fun trust(@Body b: TrustReq): TrustResp
     @DELETE("me/trusted-devices/{id}") suspend fun untrust(@Path("id") id: String): JsonObject
+    @GET("me/trusted-devices") suspend fun trustedDevices(): List<TrustedDeviceDto>
+    @POST("me/trusted-devices/revoke-all") suspend fun revokeAllTrusted(): JsonObject
 
     // --- версионные соглашения: актуальные версии (без токена) / что нужно подтвердить снова / подтвердить (с токеном)
     @GET("legal/current") suspend fun legalCurrent(): LegalList
@@ -67,6 +71,12 @@ interface HwpApi {
     @POST("me/symptom-check") suspend fun symptomCheck(@Body b: SymptomCheckReq): SymptomResult
     @POST("me/support") suspend fun support(@Body b: SupportReq): JsonObject
     @POST("me/delete") suspend fun requestDeletion(@Body b: DeleteReq): JsonObject
+
+    // --- расходы (этап 4.6): список с фильтрами, добавление, правка, удаление
+    @GET("me/expenses") suspend fun expenses(@Query("petId") petId: String? = null, @Query("from") from: String? = null): ExpensesResp
+    @POST("me/expenses") suspend fun addExpense(@Body b: ExpenseCreate): ExpenseDto
+    @PATCH("me/expenses/{eid}") suspend fun editExpense(@Path("eid") eid: String, @Body b: ExpenseEdit): ExpenseDto
+    @DELETE("me/expenses/{eid}") suspend fun deleteExpense(@Path("eid") eid: String): JsonObject
 
     // --- контакты пользователя (основной телефон + блок контактов)
     @GET("me/contacts") suspend fun contacts(): ContactsResp
