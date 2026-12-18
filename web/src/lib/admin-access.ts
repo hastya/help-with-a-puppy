@@ -5,8 +5,11 @@
  * настоящую защиту обеспечивает бэкенд (guards в /api/v1/admin/*), поэтому при изменении прав правьте обе стороны.
  * Роли: superadmin (видит всё), manager, content, veterinarian, support, analyst. Пустой список roles = доступно любому сотруднику.
  * Справочники (dictionaries) доступны всем сотрудникам: набор и права на правку ограничивает бэкенд (/admin/dictionaries).
+ *
+ * [3.3b] ДОБАВЛЕН раздел calc («Расчёт веса», /admin/calc/weight): читают veterinarian, manager, support, analyst (как GET /admin/calc/weight),
+ * правят veterinarian и manager (PUT/POST — право calc.edit, проверяет бэкенд).
  */
-export type AdminRouteId = 'dashboard' | 'analytics' | 'users' | 'pets' | 'support' | 'campaigns' | 'dictionaries' | 'team' | 'audit' | 'profile';
+export type AdminRouteId = 'dashboard' | 'analytics' | 'users' | 'pets' | 'support' | 'campaigns' | 'dictionaries' | 'calc' | 'team' | 'audit' | 'profile';
 
 export interface AdminRoute { id: AdminRouteId; href: string; label: string; group: string; roles: string[] }
 
@@ -18,6 +21,7 @@ export const ADMIN_ROUTES: AdminRoute[] = [
   { id: 'support', href: '/admin/support', label: 'Обращения', group: 'Пользователи', roles: ['support', 'manager'] },
   { id: 'campaigns', href: '/admin/campaigns', label: 'Push-рассылки', group: 'Уведомления', roles: ['manager', 'content', 'analyst'] },
   { id: 'dictionaries', href: '/admin/dictionaries', label: 'Справочники', group: 'Справочники', roles: [] },
+  { id: 'calc', href: '/admin/calc/weight', label: 'Расчёт веса', group: 'Расчёты', roles: ['veterinarian', 'manager', 'support', 'analyst'] },
   { id: 'team', href: '/admin/team', label: 'Команда и роли', group: 'Система', roles: ['superadmin'] },
   { id: 'audit', href: '/admin/audit', label: 'Журнал аудита', group: 'Система', roles: ['manager'] },
   { id: 'profile', href: '/admin/profile', label: 'Мой профиль', group: 'Система', roles: [] },

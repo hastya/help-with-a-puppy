@@ -9,6 +9,7 @@ import HistoryIcon from '@mui/icons-material/HistoryOutlined';
 import SupportIcon from '@mui/icons-material/SupportAgentOutlined';
 import ListAltIcon from '@mui/icons-material/ListAltOutlined';
 import AccountIcon from '@mui/icons-material/ManageAccountsOutlined';
+import CalculateIcon from '@mui/icons-material/CalculateOutlined';
 import { useQuery } from '@tanstack/react-query';
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
@@ -19,7 +20,7 @@ import { api, tokens } from '@/lib/api';
 
 const ICONS: Record<AdminRouteId, ReactNode> = {
   dashboard: <DashboardIcon />, analytics: <InsightsIcon />, users: <PeopleIcon />, pets: <PetsIcon />, support: <SupportIcon />,
-  campaigns: <CampaignIcon />, dictionaries: <ListAltIcon />, team: <BadgeIcon />, audit: <HistoryIcon />, profile: <AccountIcon />,
+  campaigns: <CampaignIcon />, dictionaries: <ListAltIcon />, calc: <CalculateIcon />, team: <BadgeIcon />, audit: <HistoryIcon />, profile: <AccountIcon />,
 };
 
 /**
@@ -27,10 +28,11 @@ const ICONS: Record<AdminRouteId, ReactNode> = {
  * справочники подгружаются из /admin/dictionaries (метаданные бэкенда).
  * В prod доступ дополнительно ограничивается IP-allowlist на Nginx (ТЗ §3.2).
  *
- * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 3.1):
- *  - Список разделов и ролей вынесен в lib/admin-access.ts (ADMIN_ROUTES); меню строится из него, порядок разделов прежний.
- *  - ДОБАВЛЕНО: защита прямого захода по URL. Если роль не видит раздел, вместо страницы показывается «Нет доступа».
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этапы 3.1 и 3.3b):
+ *  - (3.1) Список разделов и ролей вынесен в lib/admin-access.ts (ADMIN_ROUTES); меню строится из него, порядок разделов прежний.
+ *  - (3.1) ДОБАВЛЕНО: защита прямого захода по URL. Если роль не видит раздел, вместо страницы показывается «Нет доступа».
  *    Это удобство интерфейса, настоящие права проверяет бэкенд.
+ *  - (3.3b) ДОБАВЛЕНО: иконка раздела «Расчёт веса» (ICONS.calc).
  *  - Остальное без изменений.
  */
 export default function AdminLayout({ children }: { children: ReactNode }) {
