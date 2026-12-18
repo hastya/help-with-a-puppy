@@ -246,7 +246,7 @@ fun CustomSkillsScreen(petId: String, onBack: () -> Unit) {
     var msg by remember { mutableStateOf<String?>(null) }
     Scaffold(topBar = { TopBar("Мои навыки", onBack) }) { p ->
         Column(Modifier.padding(p).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { creating = true }, modifier = Modifier.fillMaxWidth()) { Text("Новый навык».replace("»", "")) }
+            Button(onClick = { creating = true }, modifier = Modifier.fillMaxWidth()) { Text("Новый навык") }
             msg?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             LoadBox(list) { items ->
                 if (items.isEmpty()) EmptyView("Своих навыков пока нет (до 50)")

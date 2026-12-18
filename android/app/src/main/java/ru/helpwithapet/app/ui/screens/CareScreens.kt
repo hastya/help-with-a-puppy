@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import ru.helpwithapet.app.HwpApp
 import ru.helpwithapet.app.data.*
 import ru.helpwithapet.app.ui.components.*
+import ru.helpwithapet.app.ui.theme.Danger
 import java.util.UUID
 
 /**
@@ -89,14 +90,23 @@ fun NutritionScreen(petId: String, onBack: () -> Unit) {
     }
 }
 
-/** M-50 Дрессировка: план по неделям, прогресс навыков, запись тренировки, рекомендации кинолога из админки */
+/**
+ * M-50 Дрессировка: план по неделям, прогресс навыков, запись тренировки, рекомендации кинолога из админки.
+ * v0.2.0 (этап 4.5): добавлена карточка «Занятия и навыки» (кнопки «История занятий» и «Мои навыки», экраны в TrainingExtraScreens.kt)
+ * и кнопка «Убрать из плана» в карточке навыка (DELETE pets/:id/training/plan/items/:itemId). Остальное без изменений.
+ */
 @Composable
 fun TrainingScreen(petId: String, onBack: () -> Unit) {
     val app = HwpApp.instance
     val t = rememberLoad(petId) { app.api.training(petId) }
     var open by remember { mutableStateOf<PlanItem?>(null) }
     var log by remember { mutableStateOf<PlanItem?>(null) }
+    var removeItem by remember { mutableStateOf<PlanItem?>(null) }
+    var sub by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    BackHandler(sub != null) { sub = null }
+    if (sub == "sessions") { SessionsScreen(petId) { sub = null; t.reload() }; return }
+    if (sub == "skills") { CustomSkillsScreen(petId) { sub = null; t.reload() }; return }
     Scaffold(topBar = { TopBar("Дрессировка", onBack) }) { p ->
         LoadBox(t) { tr ->
             Column(Modifier.padding(p).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -104,6 +114,12 @@ fun TrainingScreen(petId: String, onBack: () -> Unit) {
                     LinearProgressIndicator(progress = { tr.progressPct / 100f }, Modifier.fillMaxWidth())
                     Text("Освоено ${tr.progressPct}% навыков · ${tr.sessionsCount} тренировок · ${tr.totalMinutes} мин")
                     tr.plan?.let { Text("Рекомендуемая нагрузка: ${it.dailyMinutes} мин в день, короткими подходами", style = MaterialTheme.typography.bodySmall) }
+                }
+                SectionCard("Занятия и навыки") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { sub = "sessions" }) { Text("История занятий") }
+                        OutlinedButton(onClick = { sub = "skills" }) { Text("Мои навыки") }
+                    }
                 }
                 if (tr.recommendations.isNotEmpty()) SectionCard("Рекомендации кинолога") {
                     tr.recommendations.forEach { r ->
@@ -139,8 +155,14 @@ fun TrainingScreen(petId: String, onBack: () -> Unit) {
                 Text("Шаги", fontWeight = FontWeight.SemiBold)
                 item.skill.stepsRu.forEachIndexed { i, s -> Text("${i + 1}. $s") }
                 if (item.skill.commonMistakesRu.isNotEmpty()) { Text("Частые ошибки", fontWeight = FontWeight.SemiBold); item.skill.commonMistakesRu.forEach { Text("• $it") } }
+                TextButton(onClick = { removeItem = item; open = null }) { Text("Убрать из плана", color = Danger) }
             }
         }, confirmButton = { Button(onClick = { log = item; open = null }) { Text("Записать тренировку") } }, dismissButton = { TextButton(onClick = { open = null }) { Text("Закрыть") } })
+    }
+    removeItem?.let { item ->
+        Confirm("Убрать навык из плана?", "«${item.skill.nameRu}» исчезнет из плана; прогресс и занятия сохранятся.", "Убрать", { removeItem = null }) {
+            scope.launch { runCatching { app.api.removePlanItem(petId, item.id) }; removeItem = null; t.reload() }
+        }
     }
     log?.let { item ->
         var minutes by remember { mutableStateOf("10") }
