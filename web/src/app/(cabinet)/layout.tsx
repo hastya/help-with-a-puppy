@@ -5,13 +5,17 @@ import PaymentsIcon from '@mui/icons-material/PaymentsOutlined';
 import NotificationsIcon from '@mui/icons-material/NotificationsOutlined';
 import SettingsIcon from '@mui/icons-material/SettingsOutlined';
 import LocalHospitalIcon from '@mui/icons-material/LocalHospitalOutlined';
+import SupportAgentIcon from '@mui/icons-material/SupportAgentOutlined';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
 import { Shell } from '@/components/Shell';
 import { api, tokens } from '@/lib/api';
 
-/** Личный кабинет пользователя (my.helpwithapet.ru). Требует входа; без онбординга — редирект на /onboarding. */
+/**
+ * Личный кабинет пользователя (my.helpwithapet.ru). Требует входа; без онбординга — редирект на /onboarding.
+ * [v0.2.0, этап 3.4c-1] ДОБАВЛЕНО: пункт меню «Поддержка» (страница support/page.tsx). Остальное без изменений.
+ */
 export default function CabinetLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
@@ -33,6 +37,7 @@ export default function CabinetLayout({ children }: { children: ReactNode }) {
       { href: '/sos', label: 'SOS и симптомы', icon: <LocalHospitalIcon /> },
       { href: '/expenses', label: 'Расходы', icon: <PaymentsIcon /> },
       { href: '/notifications', label: 'Уведомления', icon: <NotificationsIcon />, badge: inbox.data?.unread },
+      { href: '/support', label: 'Поддержка', icon: <SupportAgentIcon /> },
       { href: '/settings', label: 'Настройки', icon: <SettingsIcon /> },
     ]}>
       {children}
