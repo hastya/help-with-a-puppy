@@ -13,6 +13,14 @@ const UUID = new ParseUUIDPipe();
 
 /**
  * Дашборд, аналитика, push-рассылки, команда, аудит, поддержка, состояние системы.
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 3.3c-1), только раздел «команда» (GET/POST/PATCH /admin/team):
+ *  - ИЗМЕНЕНО: допустимые роли = системные (ADMIN_ROLES) + коды из таблицы AdminRole (справочник «Роли сотрудников»). Раньше созданные в админке
+ *    роли тихо отбрасывались и назначить их было нельзя. Неизвестная роль теперь даёт 400, нужна минимум одна роль (и при создании, и при правке).
+ *  - ДОБАВЛЕНО: GET /admin/team дополнительно возвращает roleInfo (код, название, описание, права, isSystem); roles остался массивом кодов (теперь включает созданные роли).
+ *  - ДОБАВЛЕНО: PATCH принимает accessUntil (null — бессрочно); запрещено снять с себя роль superadmin; дубль email даёт понятный 400 (раньше — 500).
+ *  - Изменение ролей применяется к правам в JWT при следующем входе сотрудника (admin-auth.controller.ts: resolvePerms).
+ *  - Остальные методы файла без изменений.
  */
 @ApiTags('admin')
 @ApiBearerAuth()
@@ -163,29 +171,68 @@ export class AdminMiscController {
   }
 
   // ------------------------------------------------------------------ команда (W-47/48)
+
+  /** v0.2.0 ДОБАВЛЕНО (3.3c-1): коды ролей, которые можно назначить: системные + созданные в справочнике AdminRole */
+  private async roleCodes(): Promise<string[]> {
+    const rows = await this.prisma.adminRole.findMany({ select: { code: true } });
+    return [...new Set([...(ADMIN_ROLES as readonly string[]), ...rows.map((r) => r.code)])];
+  }
+
+  /** v0.2.0 ДОБАВЛЕНО (3.3c-1): проверка списка ролей — без тихого отбрасывания, минимум одна роль */
+  private async cleanRoles(input: unknown): Promise<string[]> {
+    const list = Array.isArray(input) ? input.map(String) : [];
+    const allowed = new Set(await this.roleCodes());
+    const unknown = list.filter((r) => !allowed.has(r));
+    if (unknown.length) throw new BadRequestException({ code: 'team.roles_unknown', message: `Неизвестные роли: ${unknown.join(', ')}` });
+    const roles = [...new Set(list)];
+    if (!roles.length) throw new BadRequestException({ code: 'team.roles', message: 'Выберите хотя бы одну роль' });
+    return roles;
+  }
+
   @Get('team')
   @Roles('superadmin')
   async team() {
-    const list = await this.prisma.adminUser.findMany({ orderBy: { createdAt: 'asc' } });
-    return { roles: ADMIN_ROLES, items: list.map(({ passwordHash, totpSecret, ...r }) => r) };
+    const [list, dbRoles] = await Promise.all([
+      this.prisma.adminUser.findMany({ orderBy: { createdAt: 'asc' } }),
+      this.prisma.adminRole.findMany({ orderBy: { code: 'asc' } }),
+    ]);
+    const system = ADMIN_ROLES as readonly string[];
+    const byCode = new Map(dbRoles.map((r) => [r.code, r]));
+    const codes = [...system, ...dbRoles.map((r) => r.code).filter((c) => !system.includes(c))];
+    return {
+      roles: codes,
+      // v0.2.0 ДОБАВЛЕНО (3.3c-1): название, описание и права каждой роли для формы назначения
+      roleInfo: codes.map((code) => {
+        const r = byCode.get(code);
+        return { code, nameRu: r?.nameRu ?? null, description: r?.description ?? null, permissions: r?.permissions ?? [], isSystem: system.includes(code) || !!r?.isSystem };
+      }),
+      items: list.map(({ passwordHash, totpSecret, ...r }) => r),
+    };
   }
 
   @Post('team')
   @Roles('superadmin')
   async addAdmin(@CurrentAdmin() a: AdminPrincipal, @Body() b: { email: string; fullName: string; roles: string[]; password: string; accessUntil?: string }) {
     if (!b.email || !b.fullName || !b.password || b.password.length < 10) throw new BadRequestException({ code: 'team.required', message: 'Email, ФИО и пароль (≥10 символов) обязательны' });
-    const roles = (b.roles ?? []).filter((r) => (ADMIN_ROLES as readonly string[]).includes(r));
-    if (!roles.length) throw new BadRequestException({ code: 'team.roles', message: 'Выберите хотя бы одну роль' });
-    const r = await this.prisma.adminUser.create({ data: { email: b.email.trim().toLowerCase(), fullName: b.fullName, roles, passwordHash: await hash(b.password), accessUntil: b.accessUntil ? new Date(b.accessUntil) : null } });
+    const roles = await this.cleanRoles(b.roles); // v0.2.0 ИЗМЕНЕНО (3.3c-1)
+    const email = b.email.trim().toLowerCase();
+    if (await this.prisma.adminUser.findUnique({ where: { email } })) throw new BadRequestException({ code: 'team.email_exists', message: 'Сотрудник с таким email уже есть' });
+    const r = await this.prisma.adminUser.create({ data: { email, fullName: b.fullName, roles, passwordHash: await hash(b.password), accessUntil: b.accessUntil ? new Date(b.accessUntil) : null } });
     await this.audit.admin(a, 'team.create', 'admin', r.id, { email: r.email, roles });
     return { id: r.id };
   }
 
   @Patch('team/:id')
   @Roles('superadmin')
-  async updAdmin(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string, @Body() b: { roles?: string[]; isActive?: boolean; fullName?: string; resetTotp?: boolean; password?: string }) {
+  async updAdmin(@CurrentAdmin() a: AdminPrincipal, @Param('id', UUID) id: string, @Body() b: { roles?: string[]; isActive?: boolean; fullName?: string; resetTotp?: boolean; password?: string; accessUntil?: string | null }) {
     if (id === a.sub && b.isActive === false) throw new BadRequestException({ code: 'team.self', message: 'Нельзя деактивировать самого себя' });
-    const data: any = { roles: b.roles?.filter((r) => (ADMIN_ROLES as readonly string[]).includes(r)), isActive: b.isActive, fullName: b.fullName };
+    const data: any = { isActive: b.isActive, fullName: b.fullName };
+    if (b.roles !== undefined) {
+      const roles = await this.cleanRoles(b.roles); // v0.2.0 ИЗМЕНЕНО (3.3c-1)
+      if (id === a.sub && a.roles.includes('superadmin') && !roles.includes('superadmin')) throw new BadRequestException({ code: 'team.self_role', message: 'Нельзя снять с себя роль суперадминистратора' });
+      data.roles = roles;
+    }
+    if (b.accessUntil !== undefined) data.accessUntil = b.accessUntil ? new Date(b.accessUntil) : null; // v0.2.0 ДОБАВЛЕНО (3.3c-1)
     if (b.resetTotp) Object.assign(data, { totpEnabled: false, totpSecret: null });
     if (b.password) data.passwordHash = await hash(b.password);
     await this.prisma.adminUser.update({ where: { id }, data });
