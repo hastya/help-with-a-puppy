@@ -2,7 +2,9 @@
 # Обновление на сервере: git pull → сборка образов → миграции → перезапуск без простоя БД
 set -euo pipefail
 cd /opt/hwp/app
-git fetch --all && git checkout "${1:-main}" && git pull --ff-only
+git fetch --all --tags && git checkout "${1:-main}"
+# [v0.2.0] ИСПРАВЛЕНО: для тега (detached HEAD) git pull не выполняется — раньше скрипт падал на deploy.sh <тег>
+if git symbolic-ref -q HEAD >/dev/null; then git pull --ff-only; fi
 cd infra/prod
 export APP_VERSION=$(git rev-parse --short HEAD)
 docker compose -f docker-compose.prod.yml --env-file /opt/hwp/config/compose.env build migrate web

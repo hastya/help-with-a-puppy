@@ -10,7 +10,9 @@ ENV API_INTERNAL_URL=$API_INTERNAL_URL NEXT_TELEMETRY_DISABLED=1
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npx next build
+# [v0.2.0] ИСПРАВЛЕНО: в проекте нет папки public, из-за чего падал COPY --from=build /app/public ниже.
+# Создаём пустую папку, если её нет (статические файлы можно класть в web/public).
+RUN mkdir -p public && npx next build
 
 FROM node:22-bookworm-slim
 WORKDIR /app

@@ -34,8 +34,8 @@ android {
         applicationId = "ru.helpwithapet.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2           // [v0.2.0] было 1
+        versionName = "0.2.0"    // [v0.2.0] было "0.1.0"
         buildConfigField("String", "RUSTORE_PUSH_PROJECT_ID", "\"$rustorePushProjectId\"")
         resourceConfigurations += listOf("ru", "en")
     }
