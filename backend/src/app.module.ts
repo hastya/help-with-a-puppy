@@ -13,6 +13,7 @@ import { AdminDictionariesController } from './modules/admin/admin-dictionaries.
 import { AdminMiscController } from './modules/admin/admin-misc.controller';
 import { AdminUsersController } from './modules/admin/admin-users.controller';
 import { AdminUsersV020Controller } from './modules/admin/admin-users-v020.controller'; // v0.2.0 ДОБАВЛЕНО
+import { AdminWeightController } from './modules/admin/admin-weight.controller'; // v0.2.0 ДОБАВЛЕНО
 import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
 import { CatalogController } from './modules/catalog/catalog.controller';
@@ -22,11 +23,12 @@ import { MeController } from './modules/me/me.controller';
 import { PetsController } from './modules/pets/pets.controller';
 import { PetsService } from './modules/pets/pets.service';
 import { ReportsService } from './modules/pets/reports.service';
+import { WeightParamsService } from './modules/pets/weight-params.service'; // v0.2.0 ДОБАВЛЕНО
 import { PushModule } from './modules/push/push.module';
 import { StorageModule } from './modules/storage/storage.service';
 import { PrismaModule, PrismaService } from './prisma/prisma.service';
 
-/** Проверка живости для балансировщика / docker healthcheck / мониторинга: GET /api/v1/health */
+/** Проверка жизни для балансировщика / docker healthcheck / мониторинга: GET /api/v1/health */
 @Controller('health')
 class HealthController {
   constructor(private prisma: PrismaService) {}
@@ -45,7 +47,8 @@ const redis = new URL(env.redisUrl);
  *  domain/   — чистые расчёты (без инфраструктуры)
  *  modules/  — фичи: auth, me, pets, catalog, push, admin, jobs
  *
- * v0.2.0 ИЗМЕНЕНО: в controllers добавлен AdminUsersV020Controller (новые возможности админа по пользователям и питомцам). Остальное без изменений.
+ * v0.2.0 ИЗМЕНЕНО: в controllers добавлены AdminUsersV020Controller (этап 2.2) и AdminWeightController (этап 2.4: расчёт веса для админа);
+ * в providers добавлен WeightParamsService (параметры расчёта веса из БД; нужен PetsService). Остальное без изменений.
  */
 @Module({
   imports: [
@@ -58,7 +61,7 @@ const redis = new URL(env.redisUrl);
     }),
     PushModule,
   ],
-  controllers: [HealthController, AuthController, MeController, PetsController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminDictionariesController, AdminMiscController],
-  providers: [AuthService, PetsService, ReportsService, JobsService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [HealthController, AuthController, MeController, PetsController, CatalogController, AdminAuthController, AdminUsersController, AdminUsersV020Controller, AdminWeightController, AdminDictionariesController, AdminMiscController],
+  providers: [AuthService, WeightParamsService, PetsService, ReportsService, JobsService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

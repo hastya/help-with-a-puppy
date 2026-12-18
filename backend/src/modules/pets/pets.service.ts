@@ -2,6 +2,8 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { Breed, Pet, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import * as calc from '../../domain/pet-calc';
+import { corridorWith, growthP50With, weightZoneWith } from '../../domain/weight-params'; // v0.2.0 ДОБАВЛЕНО
+import { WeightParamsService } from './weight-params.service'; // v0.2.0 ДОБАВЛЕНО
 
 export interface PetInput {
   name: string;
@@ -31,10 +33,16 @@ const num = (d: Prisma.Decimal | null | undefined) => (d == null ? null : Number
  *
  * Проверка владения выполняется на уровне сервиса (ТЗ §4.1) — метод assertAccess()
  * обязателен в каждом методе, принимающем petId от клиента (защита от IDOR).
+ *
+ * [v0.2.0] ДЛЯ РАЗРАБОТЧИКА — что изменено в этом файле (этап 2.4):
+ *  - ДОБАВЛЕНО: зависимость WeightParamsService (конструктор). Нормы веса (normP50) и статус веса (get) считаются по параметрам из БД,
+ *    которые администратор редактирует в админке (раздел «Расчёт веса»). Значения по умолчанию совпадают с прежними константами pet-calc.ts.
+ *  - ИЗМЕНЕНО: rebuildTrainingPlan() — у питомца может не быть владельца (Pet.owner необязателен): тогда опыт «none» и пустые цели.
+ *  - Остальное без изменений.
  */
 @Injectable()
 export class PetsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private weightParams: WeightParamsService) {}
 
   // ------------------------------------------------------------ доступ ----
 
@@ -81,7 +89,9 @@ export class PetsService {
     const norm = await this.prisma.breedNorm.findUnique({ where: { breedId_sex_ageMonths: { breedId: pet.breedId, sex: pet.sex, ageMonths: Math.min(ageM, 36) } } });
     if (norm) return { p3: Number(norm.p3), p25: Number(norm.p25), p50: Number(norm.p50), p75: Number(norm.p75), p97: Number(norm.p97), source: 'breed_norms' };
     const adult = this.adultWeight(pet.breed, pet.sex, num(pet.expectedAdultWeightKg));
-    return { ...calc.normCorridor(calc.growthP50(adult, ageM, pet.sizeClass as calc.SizeClass)), source: 'growth_curve_seed' };
+    // v0.2.0 ИЗМЕНЕНО: кривая роста и коридор берутся из редактируемых параметров (было: calc.normCorridor(calc.growthP50(...)))
+    const params = await this.weightParams.get();
+    return { ...corridorWith(params.corridor, growthP50With(params, adult, ageM, pet.sizeClass as calc.SizeClass)), source: 'growth_curve_seed' };
   }
 
   // ------------------------------------------------------------ CRUD ----
@@ -112,7 +122,9 @@ export class PetsService {
     const ageM = calc.ageMonths(pet.birthDate);
     const norm = await this.normP50(pet, ageM);
     const w = num(pet.currentWeightKg);
-    return { ...this.view(pet), role, norm, weightStatus: w ? calc.weightZone(w, norm.p50) : null };
+    // v0.2.0 ИЗМЕНЕНО: пороги зон берутся из редактируемых параметров (формат ответа тот же: deviationPct, zone, color)
+    const params = await this.weightParams.get();
+    return { ...this.view(pet), role, norm, weightStatus: w ? weightZoneWith(params.zones, w, norm.p50) : null };
   }
 
   async create(userId: string, dto: PetInput) {
@@ -233,16 +245,19 @@ export class PetsService {
     const skills = await this.prisma.skill.findMany({ where: { isPublished: true } });
     const learned = await this.prisma.petSkillProgress.findMany({ where: { petId, status: { in: ['learned', 'mastered'] } } });
     const ageM = calc.ageMonths(pet.birthDate);
+    // v0.2.0 ИЗМЕНЕНО: у питомца может не быть владельца (приют) — тогда опыт «none» и пустые цели
+    const experience = pet.owner?.experienceLevel ?? 'none';
+    const goals = pet.owner?.goals ?? [];
     const plan = calc.buildTrainingPlan({
-      ageM, stage: pet.lifeStage as calc.LifeStage, experience: pet.owner.experienceLevel, goals: pet.owner.goals,
+      ageM, stage: pet.lifeStage as calc.LifeStage, experience, goals,
       energyLevel: pet.breed.energyLevel, trainability: pet.breed.trainability, skills, learnedSkillIds: learned.map((l) => l.skillId),
     });
     await this.prisma.trainingPlan.updateMany({ where: { petId, status: 'active' }, data: { status: 'replaced' } });
     const start = new Date();
     return this.prisma.trainingPlan.create({
       data: {
-        petId, goals: pet.owner.goals, startDate: start, endDate: new Date(start.getTime() + plan.weeks * 7 * 86_400_000), dailyMinutes: plan.dailyMinutes,
-        snapshotInputs: { ageM, stage: pet.lifeStage, experience: pet.owner.experienceLevel, breed: pet.breed.slug },
+        petId, goals, startDate: start, endDate: new Date(start.getTime() + plan.weeks * 7 * 86_400_000), dailyMinutes: plan.dailyMinutes,
+        snapshotInputs: { ageM, stage: pet.lifeStage, experience, breed: pet.breed.slug },
         items: { create: plan.items },
       },
     });
